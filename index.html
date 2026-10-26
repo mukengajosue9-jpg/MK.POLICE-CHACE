@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>MK: City Chase 3D</title>
+<style>
+:root{--neon:#54f5d2;--gold:#ffd166;--panel:rgba(8,14,28,.88)}
+*{box-sizing:border-box}body{margin:0;background:#07111f;color:#fff;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden}
+canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none}
+.top{display:flex;justify-content:space-between;gap:8px;padding:12px;align-items:flex-start}.pill{background:var(--panel);border:1px solid #ffffff25;border-radius:14px;padding:8px 12px;backdrop-filter:blur(8px);font-weight:700}
+#score{font-size:20px;color:var(--gold)}#status{font-size:12px;color:#c7d5e8}
+#menu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:14px;background:linear-gradient(135deg,#07111feF,#111e37dd);overflow:auto}
+.panel{width:min(760px,100%);max-height:95vh;overflow:auto;background:var(--panel);border:1px solid #ffffff24;border-radius:24px;padding:20px;box-shadow:0 20px 70px #0009}
+h1{margin:0;font-size:clamp(26px,6vw,44px);line-height:1.05}h1 span{color:var(--neon)}.sub{color:#b9c8dc;margin:8px 0 18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.field{display:flex;flex-direction:column;gap:5px;color:#c7d5e8;font-size:13px}
+select,input,button{font:inherit;border-radius:12px;border:1px solid #ffffff2b;padding:11px;background:#101c31;color:white;width:100%}
+button{cursor:pointer;font-weight:800;background:linear-gradient(135deg,#25bfa7,#267bda);border:0}
+button.secondary{background:#17253b;border:1px solid #ffffff25}button:active{transform:scale(.98)}
+#roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0 14px}
+.char{padding:9px 6px;text-align:left;background:#14233a;border:1px solid #ffffff1b;border-radius:12px;font-size:12px;min-height:64px}
+.char b{display:block;color:var(--neon);font-size:13px}.char small{color:#c3d0e2}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}.hint{font-size:12px;color:#9fb0c7;line-height:1.5;margin-top:12px}
+#mobile{position:fixed;bottom:14px;left:0;right:0;display:flex;justify-content:space-between;padding:0 14px;pointer-events:none}
+.pad{display:flex;gap:8px;pointer-events:auto}.pad button{width:54px;height:54px;border-radius:17px;background:#101c31dd;border:1px solid #ffffff35;font-size:22px;padding:0;touch-action:manipulation}
+#overlayMsg{position:fixed;left:50%;top:26%;transform:translateX(-50%);font-size:clamp(22px,5vw,40px);font-weight:900;text-align:center;text-shadow:0 4px 16px #000;pointer-events:none}
+@media(max-width:520px){.panel{padding:15px}.grid{grid-template-columns:1fr 1fr}#roster{grid-template-columns:repeat(2,minmax(0,1fr))}.top{padding:8px}.pill{padding:7px 9px}}
+</style>
+</head>
+<body>
+<div id="hud">
+ <div class="top"><div class="pill">🏙️ MK: CITY CHASE 3D<div id="status">Choisis ton rôle et lance la course</div></div><div class="pill" id="score">0 m</div></div>
+ <div id="overlayMsg"></div>
+</div>
+<div id="menu">
+ <div class="panel">
+  <h1><span>MK:</span> CITY CHASE</h1>
+  <div class="sub">Un runner 3D urbain — cours, esquive, poursuis et découvre l'histoire de MK.</div>
+  <div class="grid">
+   <label class="field">Mode de jeu<select id="mode"><option value="story">Mode histoire — Le frère disparu</option><option value="run">Course infinie</option><option value="online">Multijoueur en ligne (bêta)</option></select></label>
+   <label class="field">Ton rôle<select id="role"><option value="fugitive">Fugitif — échapper aux policiers</option><option value="police">Policier — rattraper le fugitif</option></select></label>
+   <label class="field">Grande ville américaine<select id="city"><option value="newyork">New York</option><option value="losangeles">Los Angeles</option><option value="chicago">Chicago</option><option value="miami">Miami</option></select></label>
+   <label class="field">Personnage<select id="character"></select></label>
+  </div>
+  <div style="margin-top:14px;font-weight:800">Personnages — chacun a son talent</div>
+  <div id="roster"></div>
+  <div id="onlineBox" style="display:none" class="grid">
+   <label class="field">Code de salle<input id="room" placeholder="Ex. MK2026" maxlength="18"></label>
+   <div class="field"><span>Connexion</span><button class="secondary" id="connect">Créer / rejoindre</button></div>
+  </div>
+  <div class="actions"><button id="start">▶ LANCER LA PARTIE</button><button class="secondary" id="how">Comment jouer ?</button></div>
+  <div class="hint" id="storyText">Histoire : MK arrive à New York avec un indice retrouvé dans les affaires de son grand frère disparu. Une mystérieuse organisation laisse des traces dans chaque ville. Retrouve les indices pour avancer.</div>
+  <div class="hint">Prototype jouable sur téléphone et ordinateur. Multijoueur en ligne en bêta : il nécessite une connexion internet et peut dépendre du service PeerJS. Les personnages sont originaux, inspirés de styles sportifs, musicaux et cinématographiques — pas des copies de célébrités.</div>
+ </div>
+</div>
+<div id="mobile">
+ <div class="pad"><button id="left" aria-label="Gauche">◀</button><button id="right" aria-label="Droite">▶</button></div>
+ <div class="pad"><button id="slide" aria-label="Glisser">↘</button><button id="jump" aria-label="Sauter">⬆</button></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+(() => {
+const characters = [
+["MK","Détermination","Équilibré"],["Flashfoot","Sprint","Vitesse +"],["Maestro","Contrôle","Agilité +"],["Kylian Nova","Accélération","Départ rapide"],["Leo Comet","Dribble","Virages souples"],["Lamine Sky","Créativité","Bonus d'indices"],["Striker","Puissance","Casse un obstacle léger"],["Ace Serve","Réflexes","Saut prolongé"],["Baseline","Précision","Glissade longue"],["Rally","Endurance","Fatigue réduite"],["DJ Pulse","Rythme","Aimant à pièces"],["Echo Beat","Son","Alerte obstacle"],["Riff","Énergie","Boost musical"],["Vox","Charisme","Bonus de score"],["Neon","Danse","Esquive rapide"],["Action Max","Force","Résiste à un choc"],["Steel Jack","Robustesse","Bouclier court"],["Shadow Agent","Discrétion","Police moins proche"],["Jetstream","Mobilité","Double saut visuel"],["Skater Zed","Équilibre","Glissade rapide"],["Nova Racer","Pilotage","Changement de voie rapide"],["Cyber Lynx","Technologie","Ramasse les données"],["Captain Metro","Leadership","Bonus de mission"],["Street Artist","Graffiti","Bonus en ville"],["Night Owl","Vision","Obstacles visibles tôt"],["Storm Guard","Protection","Bouclier de départ"],["Beat Boxer","Cadence","Score combo"],["Golden Glove","Combat sportif","Impact réduit"]
+];
+const $=id=>document.getElementById(id);
+const charSel=$("character"), roster=$("roster");
+characters.forEach((c,i)=>{let o=document.createElement("option");o.value=i;o.textContent=c[0]+" — "+c[1];charSel.appendChild(o);
+ let b=document.createElement("button");b.className="char";b.innerHTML="<b>"+(i+1)+". "+c[0]+"</b><small>"+c[1]+" · "+c[2]+"</small>";b.onclick=()=>{charSel.value=i;highlightRoster(i)};b.dataset.i=i;roster.appendChild(b);});
+function highlightRoster(i){document.querySelectorAll(".char").forEach(b=>b.style.borderColor=+b.dataset.i===+i?"#54f5d2":"#ffffff1b");}
+charSel.onchange=()=>highlightRoster(charSel.value);highlightRoster(0);
+$("mode").onchange=()=>{$("onlineBox").style.display=$("mode").value==="online"?"grid":"none";$("storyText").textContent=$("mode").value==="story"?"Histoire : MK suit un indice jusqu'à New York, puis Los Angeles, Chicago et Miami pour retrouver la piste de son grand frère disparu.":"Astuce : esquive les barrières, saute par-dessus les blocs et glisse sous les panneaux.";};
+$("how").onclick=()=>alert("PC : ← → pour changer de voie, ↑ pour sauter, ↓ pour glisser. Téléphone : utilise les 4 boutons. Ramasse les éclats lumineux, évite les obstacles. En rôle Policier, poursuis la cible; en Fugitif, échappe-toi !");
+let scene,camera,renderer,player,clock,lanes=[-2.2,0,2.2],lane=1,obstacles=[],coins=[],buildings=[],running=false,score=0,speed=18,jumpY=0,jumpV=0,slideT=0,shield=0,spawnTimer=0,coinTimer=0,peer=null,conn=null,remote=null,remoteMesh=null,roomCode="",role="fugitive",city="newyork",mode="story",storyStep=0;
+const cityColors={newyork:0x344968,losangeles:0xb17b56,chicago:0x485c70,miami:0x4b9b9b};
+function init3D(){
+ if(renderer)return;
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x8fc7e8);scene.fog=new THREE.Fog(0x8fc7e8,30,130);
+ camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,250);camera.position.set(0,5.6,9.5);
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+ scene.add(new THREE.HemisphereLight(0xdaf2ff,0x354052,2.0));let sun=new THREE.DirectionalLight(0xffefcf,2.6);sun.position.set(-5,14,8);sun.castShadow=true;scene.add(sun);
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,260),new THREE.MeshStandardMaterial({color:0x303944,roughness:.9}));ground.rotation.x=-Math.PI/2;ground.position.z=-70;ground.receiveShadow=true;scene.add(ground);
+ // Three lanes and rails
+ for(let x of [-3.3,-1.1,1.1,3.3]){let line=new THREE.Mesh(new THREE.BoxGeometry(.055,.025,250),new THREE.MeshStandardMaterial({color:0xe5e9ef,emissive:0x343434}));line.position.set(x,.03,-70);scene.add(line);}
+ const road=new THREE.Mesh(new THREE.BoxGeometry(7.2,.08,250),new THREE.MeshStandardMaterial({color:0x252d38,roughness:.95}));road.position.set(0,-.08,-70);scene.add(road);
+ for(let side of [-1,1]){let sidewalk=new THREE.Mesh(new THREE.BoxGeometry(3,.18,250),new THREE.MeshStandardMaterial({color:0x727b84}));sidewalk.position.set(side*5.1,-.02,-70);scene.add(sidewalk);}
+ player=makePerson(0x16d9bb);player.position.set(0,0,2);scene.add(player);
+ clock=new THREE.Clock();window.addEventListener("resize",resize);animate();
+}
+function makePerson(color){let g=new THREE.Group();let mat=new THREE.MeshStandardMaterial({color,roughness:.55});let dark=new THREE.MeshStandardMaterial({color:0x172033,roughness:.7});let skin=new THREE.MeshStandardMaterial({color:0xc98f6a});
+ let torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.72,4,8),mat);torso.position.y=1.05;torso.castShadow=true;g.add(torso);
+ let head=new THREE.Mesh(new THREE.SphereGeometry(.26,16,12),skin);head.position.y=1.72;head.castShadow=true;g.add(head);
+ let hair=new THREE.Mesh(new THREE.SphereGeometry(.27,12,8,0,Math.PI*2,0,Math.PI*.55),dark);hair.position.y=1.83;g.add(hair);
+ for(let s of [-1,1]){let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.48,3,6),mat);arm.position.set(s*.43,1.12,0);arm.rotation.z=s*.18;g.add(arm);let leg=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.48,3,6),dark);leg.position.set(s*.18,.38,0);g.add(leg);}
+ return g;}
+function makeObstacle(type){let color=type===0?0xff625f:type===1?0xffc857:0x9d80ff;let mesh;
+ if(type===0){mesh=new THREE.Mesh(new THREE.BoxGeometry(1.45,1.2,.65),new THREE.MeshStandardMaterial({color,roughness:.5}));mesh.position.y=.6;}
+ else if(type===1){mesh=new THREE.Mesh(new THREE.BoxGeometry(1.7,.5,.7),new THREE.MeshStandardMaterial({color,metalness:.2}));mesh.position.y=1.55;}
+ else{mesh=new THREE.Mesh(new THREE.BoxGeometry(1.2,.7,.75),new THREE.MeshStandardMaterial({color}));mesh.position.y=.35;}
+ mesh.castShadow=true;mesh.userData={type};return mesh;}
+function spawnBuilding(z){let side=Math.random()<.5?-1:1,h=8+Math.random()*23,w=3+Math.random()*4;let mat=new THREE.MeshStandardMaterial({color:cityColors[city]||0x344968,roughness:.9});let b=new THREE.Mesh(new THREE.BoxGeometry(w,h,5+Math.random()*6),mat);b.position.set(side*(8+Math.random()*7),h/2,z);scene.add(b);buildings.push(b);
+ for(let y=2;y<h-1;y+=2.5)for(let x=-w/2+.6;x<w/2-.3;x+=1.2){let win=new THREE.Mesh(new THREE.BoxGeometry(.35,.55,.03),new THREE.MeshBasicMaterial({color:Math.random()>.25?0x9bc9db:0x253347}));win.position.set(b.position.x+x,y,z+2.54);scene.add(win);b.userData.windows=b.userData.windows||[];b.userData.windows.push(win);}
+}
+function spawnObstacle(){let type=Math.floor(Math.random()*3),o=makeObstacle(type);o.position.x=lanes[Math.floor(Math.random()*3)];o.position.z=-95;scene.add(o);obstacles.push(o);}
+function spawnCoin(){let x=lanes[Math.floor(Math.random()*3)];for(let i=0;i<5;i++){let m=new THREE.Mesh(new THREE.TorusGeometry(.28,.09,8,18),new THREE.MeshStandardMaterial({color:0xffd34d,emissive:0x795000,metalness:.7,roughness:.25}));m.position.set(x,1.2,-85-i*2);m.rotation.x=Math.PI/2;scene.add(m);coins.push(m);}}
+function setRoleLook(){let c=+charSel.value;let palette=[0x16d9bb,0x48a9ff,0xffb44d,0xff6584,0xa68cff,0x6de27a];player.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){if(o.geometry.type==="CapsuleGeometry"&&o.position.y>0.7)o.material.color.set(role==="police"?0x2c5dba:palette[c%palette.length]);}});}
+function resize(){if(!camera||!renderer)return;camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);}
+function startGame(){
+ mode=$("mode").value;role=$("role").value;city=$("city").value;score=0;speed=18;lane=1;jumpY=0;jumpV=0;slideT=0;shield=+charSel.value===25?2:0;storyStep=0;
+ if(!scene)init3D();
+ for(let o of obstacles)scene.remove(o);for(let c of coins)scene.remove(c);for(let b of buildings){scene.remove(b);(b.userData.windows||[]).forEach(w=>scene.remove(w));}obstacles=[];coins=[];buildings=[];
+ player.position.set(0,0,2);setRoleLook();
+ for(let z=-20;z>-130;z-=12)spawnBuilding(z);
+ $("menu").style.display="none";$("overlayMsg").textContent=mode==="story"?"CHAPITRE 1 : LA PISTE DE NEW YORK":role==="police"?"POURSUIS LA CIBLE !":"ÉCHAPPE-TOI !";
+ setTimeout(()=>$("overlayMsg").textContent="",2200);$("status").textContent=(role==="police"?"POLICIER":"FUGITIF")+" · "+$("city").selectedOptions[0].text;running=true;clock.getDelta();
+}
+$("start").onclick=startGame;
+function move(d){if(!running)return;lane=Math.max(0,Math.min(2,lane+d));}
+function jump(){if(running&&jumpY<=.02){jumpV=8.5;slideT=0;}}
+function slide(){if(running){slideT=.65;jumpV=0;}}
+$("left").onclick=()=>move(-1);$("right").onclick=()=>move(1);$("jump").onclick=jump;$("slide").onclick=slide;
+window.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="a")move(-1);if(e.key==="ArrowRight"||e.key==="d")move(1);if(e.key==="ArrowUp"||e.key==="w"||e.key===" ")jump();if(e.key==="ArrowDown"||e.key==="s")slide();if(e.key==="Escape"){$("menu").style.display="flex";running=false;}});
+let touchX=null;window.addEventListener("touchstart",e=>{if(e.target.closest("button,select,input"))return;touchX=e.touches[0].clientX;},{passive:true});window.addEventListener("touchend",e=>{if(touchX===null)return;let dx=e.changedTouches[0].clientX-touchX;if(Math.abs(dx)>35)move(dx>0?1:-1);touchX=null;},{passive:true});
+function animate(){requestAnimationFrame(animate);if(!renderer)return;let dt=Math.min(clock.getDelta(),.04);
+ if(running){score+=dt*speed;speed=Math.min(31,18+score/260);spawnTimer-=dt;coinTimer-=dt;if(spawnTimer<=0){spawnObstacle();spawnTimer=Math.max(.42,1.1-score/1400)+Math.random()*.25;}if(coinTimer<=0){spawnCoin();coinTimer=2.2;}
+ player.position.x+=(lanes[lane]-player.position.x)*Math.min(1,dt*12);jumpV-=22*dt;jumpY=Math.max(0,jumpY+jumpV*dt);if(jumpY===0&&jumpV<0)jumpV=0;slideT=Math.max(0,slideT-dt);player.position.y=jumpY;if(slideT>0)player.scale.y=.55;else player.scale.y=1;player.rotation.z=(lanes[lane]-player.position.x)*-.06;
+ obstacles.forEach((o,i)=>{o.position.z+=speed*dt;if(o.position.z>4){scene.remove(o);obstacles.splice(i,1);return;}if(Math.abs(o.position.z-player.position.z)<.85&&Math.abs(o.position.x-player.position.x)<.85){let type=o.userData.type,avoided=(type===0&&jumpY>.85)||(type===1&&slideT>0)||(type===2&&jumpY>.45);if(!avoided){if(shield>0)shield=0;else{running=false;$("overlayMsg").textContent="COURSE TERMINÉE";setTimeout(()=>$("menu").style.display="flex",800);}}}});
+ coins.forEach((c,i)=>{c.position.z+=speed*dt;c.rotation.z+=dt*2;if(c.position.z>4){scene.remove(c);coins.splice(i,1);return;}if(Math.abs(c.position.z-player.position.z)<.8&&Math.abs(c.position.x-player.position.x)<.8){score+=25;scene.remove(c);coins.splice(i,1);}});
+ buildings.forEach((b,i)=>{b.position.z+=speed*dt*.7;(b.userData.windows||[]).forEach(w=>w.position.z+=speed*dt*.7);if(b.position.z>15){scene.remove(b);(b.userData.windows||[]).forEach(w=>scene.remove(w));buildings.splice(i,1);spawnBuilding(-130);}});
+ $("score").textContent=Math.floor(score)+" m";
+ }
+ camera.position.x+=(player?player.position.x*.18:0-camera.position.x)*.03;camera.lookAt(player?player.position.x*.2:0,1.6,-5);
+ renderer.render(scene,camera);
+}
+$("mode").addEventListener("change",()=>{$("storyText").textContent=$("mode").value==="story"?"Histoire : MK suit un indice jusqu'à New York, puis Los Angeles, Chicago et Miami pour retrouver la piste de son grand frère disparu.":"Astuce : esquive les barrières, saute par-dessus les blocs et glisse sous les panneaux.";});
+$("connect").onclick=()=>{
+ if(typeof Peer==="undefined"){alert("La bibliothèque multijoueur n'a pas pu charger. Vérifie ta connexion.");return;}
+ roomCode=$("room").value.trim()||"MK"+Math.random().toString(36).slice(2,7).toUpperCase();
+ if(peer){peer.destroy();peer=null;}
+ const hostId="mk-city-"+roomCode.toLowerCase()+"-host";
+ peer=new Peer(hostId);
+ peer.on("open",()=>{alert("Salle créée : "+roomCode+". Partage ce code avec un autre joueur.");});
+ peer.on("connection",c=>{conn=c;conn.on("data",d=>{remote=d;});conn.on("open",()=>{conn.send({type:"hello",id:peer.id,role:$("role").value});alert("Adversaire connecté !");});});
+ peer.on("error",e=>{
+   if(e.type==="unavailable-id"){
+     try{peer.destroy();}catch(_){}
+     peer=new Peer();
+     peer.on("open",()=>{conn=peer.connect(hostId);conn.on("open",()=>{conn.send({type:"hello",id:peer.id,role:$("role").value});alert("Connecté à la salle "+roomCode);});conn.on("data",d=>{remote=d;});});
+     peer.on("error",err=>alert("Connexion bêta : "+err.type+". Vérifie le code et ta connexion."));
+   } else alert("Connexion bêta : "+e.type+". Vérifie ta connexion et réessaie.");
+ });
+};
+setInterval(()=>{if(conn&&conn.open&&running)conn.send({type:"state",x:player.position.x,y:player.position.y,z:player.position.z,score:Math.floor(score),role});},100);
+})();
+</script>
+</body></html>
