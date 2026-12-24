@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MK: CITY CHASE 3D — Poursuite à Pied</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#05070d" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; }
+    body { overflow: hidden; background: #070b14; color: #fff; font-family: system-ui, Arial, sans-serif; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+
+    /* MENU */
+    #menu {
+      position: fixed; inset: 0; background: linear-gradient(160deg, #0f172a 0%, #020617 100%);
+      display: flex; flex-direction: column; justify-content: space-between; padding: 14px; z-index: 30; overflow-y: auto;
+    }
+    .title { text-align: center; font-size: 24px; font-weight: 900; color: #38bdf8; letter-spacing: 1px; text-shadow: 0 0 14px #0284c7; }
+    .sub { text-align: center; font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+    .card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 10px; margin-top: 8px; }
+    .card h3 { font-size: 12px; color: #facc15; margin-bottom: 6px; text-transform: uppercase; }
+    .grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn {
+      flex: 1; min-width: 96px; padding: 8px 6px; border-radius: 8px; border: 1px solid #334155;
+      background: #0f172a; color: #e2e8f0; font-size: 11px; font-weight: 700; text-align: center; cursor: pointer;
+    }
+    .btn.active { border-color: #38bdf8; background: #0c4a6e; color: #fff; box-shadow: 0 0 10px #0ea5e966; }
+    .btn.police.active { border-color: #60a5fa; background: #1e3a8a; }
+    .btn.fugitif.active { border-color: #f87171; background: #7f1d1d; }
+    .btn.locked { opacity: 0.45; }
+
+    .multi-box { display: none; margin-top: 8px; font-size: 12px; background: rgba(0,0,0,0.35); padding: 8px; border-radius: 8px; }
+    .multi-box input {
+      width: 110px; padding: 6px; border-radius: 6px; border: 1px solid #475569;
+      background: #020617; color: #38bdf8; font-weight: bold; text-align: center; text-transform: uppercase;
+    }
+    .mini-btn { padding: 6px 10px; border: none; border-radius: 6px; background: #0284c7; color: #fff; font-weight: bold; cursor: pointer; }
+
+    .go-btn {
+      margin-top: 10px; width: 100%; padding: 14px; border: none; border-radius: 10px;
+      background: linear-gradient(90deg, #ef4444, #f97316); color: #fff; font-size: 15px; font-weight: 900; cursor: pointer;
+    }
+
+    /* HUD */
+    #hud { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 20; }
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; padding: 10px; gap: 8px; }
+    .stats { display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill { background: rgba(2,6,23,0.78); border: 1px solid #334155; padding: 5px 9px; border-radius: 8px; font-size: 12px; font-weight: bold; }
+    .pill-btn { pointer-events: auto; background: #1e293b; border: 1px solid #475569; color: #fff; padding: 5px 9px; border-radius: 8px; font-size: 12px; font-weight: bold; cursor: pointer; }
+    .pill-btn.red { background: #b91c1c; border-color: #ef4444; }
+    #radar { width: 92px; height: 92px; border-radius: 50%; background: rgba(2,6,23,0.85); border: 2px solid #38bdf8; flex-shrink: 0; }
+
+    #dialogue {
+      position: fixed; top: 54px; left: 50%; transform: translateX(-50%); width: min(92vw, 520px);
+      background: rgba(15, 23, 42, 0.92); border: 1px solid #facc15; border-radius: 10px;
+      padding: 8px 12px; font-size: 12px; text-align: center; color: #fef08a; display: none;
+    }
+
+    #loading {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.92); z-index: 40;
+      display: none; flex-direction: column; align-items: center; justify-content: center; font-weight: bold; color: #38bdf8;
+    }
+
+    /* JOYSTICK & BOUTONS ACTION */
+    .controls {
+      position: fixed; bottom: 16px; left: 16px; right: 16px;
+      display: flex; justify-content: space-between; align-items: flex-end; pointer-events: auto;
+    }
+    #joyZone {
+      width: 122px; height: 122px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.3);
+      background: rgba(15,23,42,0.45); position: relative; touch-action: none;
+    }
+    #joyKnob {
+      width: 48px; height: 48px; border-radius: 50%; background: rgba(56,189,248,0.85);
+      border: 2px solid #fff; position: absolute; left: 35px; top: 35px; pointer-events: none;
+    }
+    .actions { display: flex; gap: 12px; align-items: center; }
+    .act-btn {
+      width: 68px; height: 68px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45);
+      background: rgba(15,23,42,0.75); color: #fff; font-weight: 900; font-size: 12px;
+      display: flex; align-items: center; justify-content: center; touch-action: none; text-align: center;
+    }
+    .act-btn:active { transform: scale(0.92); background: rgba(56,189,248,0.5); }
+    .act-btn.sprint { border-color: #f59e0b; color: #fbbf24; width: 74px; height: 74px; }
+  </style>
+</head>
+<body>
+
+  <div id="loading">Chargement du modèle 3D humain réaliste...</div>
+
+  <div id="menu">
+    <div>
+      <div class="title">MK: CITY CHASE 3D</div>
+      <div class="sub">Poursuite à Pied • Modèles 3D Animés • Histoire Balor • Multijoueur</div>
+
+      <div class="card">
+        <h3>1. Mode de Jeu</h3>
+        <div class="grid">
+          <div class="btn active" onclick="setMode('libre', this)">🏃 Poursuite Libre</div>
+          <div class="btn" onclick="setMode('histoire', this)">📖 Histoire (Balor)</div>
+          <div class="btn" onclick="setMode('multi', this)">🌐 Multijoueur En Ligne</div>
+        </div>
+        <div id="storyPanel" style="display:none; margin-top:8px; font-size:12px; color:#fde047;">
+          Chapitre <span id="stNum">1</span>/5 : <b id="stTitle"></b>
+          <div id="stDesc" style="color:#cbd5e1; font-size:11px; margin-top:2px;"></div>
+        </div>
+        <div id="multiPanel" class="multi-box">
+          <div style="margin-bottom:6px;">
+            <button class="mini-btn" onclick="hostRoom()">Créer une salle</button>
+            <span id="myCode" style="margin-left:8px; color:#4ade80; font-weight:bold;"></span>
+          </div>
+          <div>
+            Rejoindre : <input id="joinCode" placeholder="CODE" maxlength="8" />
+            <button class="mini-btn" onclick="joinRoom()">Rejoindre</button>
+          </div>
+          <div id="netStatus" style="margin-top:5px; font-size:11px; color:#94a3b8;">Statut : Hors ligne</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>2. Camp (Policier ou Fugitif)</h3>
+        <div class="grid">
+          <div class="btn fugitif active" onclick="setRole('fugitif', this)">🔥 FUGITIF</div>
+          <div class="btn police" onclick="setRole('police', this)">🚓 POLICIER</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>3. Coureur (Foot • Musique • Ciné • MK & Balor)</h3>
+        <div class="grid" id="charGrid"></div>
+      </div>
+
+      <div class="card">
+        <h3>4. Ambiance de la Ville</h3>
+        <div class="grid">
+          <div class="btn active" onclick="setWeather('jour', this)">☀️ Jour Réaliste</div>
+          <div class="btn" onclick="setWeather('crepuscule', this)">🌆 Fin d'Après-midi</div>
+          <div class="btn" onclick="setWeather('nuit', this)">🌃 Nuit + Lampadaires</div>
+        </div>
+      </div>
+    </div>
+
+    <button class="go-btn" onclick="startGame()">COURIR DANS LA VILLE 3D</button>
+  </div>
+
+  <div id="hud">
+    <div class="hud-top">
+      <div class="stats">
+        <div class="pill" id="hudPilot">MK</div>
+        <div class="pill" id="hudStamina">⚡ 100%</div>
+        <div class="pill" id="hudScore">0 / 3</div>
+        <button class="pill-btn" id="btnSound" onclick="toggleSound()">🔊 Son</button>
+        <button class="pill-btn red" onclick="stopGame()">Menu</button>
+      </div>
+      <canvas id="radar" width="92" height="92"></canvas>
+    </div>
+
+    <div id="dialogue"></div>
+
+    <div class="controls">
+      <div id="joyZone"><div id="joyKnob"></div></div>
+      <div class="actions">
+        <div class="act-btn" id="btnJump">SAUTER</div>
+        <div class="act-btn sprint" id="btnAction">SPRINT</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+    // --- DONNEES DU JEU ---
+    const CHARS = [
+      { id: 'mk', name: 'MK (Héros)', info: 'Parkour Agile', color: 0xf97316, spd: 1.05, unlocked: true },
+      { id: 'cr07', name: 'CR-07 (Foot)', info: 'Sprint Rapide', color: 0xdc2626, spd: 1.15, unlocked: true },
+      { id: 'leo10', name: 'Léo M-10 (Foot)', info: 'Esquive Pro', color: 0x38bdf8, spd: 1.12, unlocked: true },
+      { id: 'kylian', name: 'Kylian V-Max', info: 'Accélération Max', color: 0x16a34a, spd: 1.18, unlocked: true },
+      { id: 'nova', name: 'DJ Nova (Musique)', info: 'Énergie Néon', color: 0xc026d3, spd: 1.08, unlocked: true },
+      { id: 'torque', name: 'Vin Torque (Ciné)', info: 'Force Physique', color: 0x64748b, spd: 1.06, unlocked: true },
+      { id: 'wick', name: 'Agent Wick-9', info: 'Chasseur Police', color: 0x1e293b, spd: 1.11, unlocked: true },
+      { id: 'tokyo', name: 'Tokyo-X (Série)', info: 'Furtivité', color: 0xe11d48, spd: 1.10, unlocked: true },
+      { id: 'balor', name: 'BALOR (Grand Frère)', info: 'Légende Finale', color: 0x111111, spd: 1.25, unlocked: false }
+    ];
+
+    const CHAPTERS = [
+      { n: 1, title: "Fuite dans les Rues du Port", role: "fugitif", goal: 3,
+        desc: "Balor a disparu. Cours à pied récupérer 3 balises en évitant les policiers !",
+        intro: "MK : « Les policiers bloquent le quartier ! Je dois attraper les 3 indices de Balor en courant ! »" },
+      { n: 2, title: "Course au Centre-Ville", role: "fugitif", goal: 4,
+        desc: "Saute par-dessus les barrières et récupère 4 messages des indics !",
+        intro: "DJ Nova : « MK, ton frère s'est enfui par l'avenue centrale. Récupère les 4 colis ! »" },
+      { n: 3, title: "Infiltration Police", role: "police", goal: 3,
+        desc: "Tu passes côté Policier ! Rattrape et plaque 3 suspects en fuite !",
+        intro: "Agent Wick-9 : « Enfile l'uniforme MK. Arrête ces 3 suspects pour accéder au dossier Balor. »" },
+      { n: 4, title: "Chasse Nocturne", role: "fugitif", goal: 5,
+        desc: "Toute la brigade te poursuit ! Passe 5 points de contrôle sous les lampadaires.",
+        intro: "MK : « Ils savent que j'ai le dossier ! Je dois atteindre la sortie de la ville ! »" },
+      { n: 5, title: "MK retrouve BALOR (Final)", role: "fugitif", goal: 6,
+        desc: "Cours rejoindre ton grand frère Balor à travers 6 points de passage !",
+        intro: "BALOR : « Petit frère ! Prouve que tu tiens le rythme et cours jusqu'à moi ! »" }
+    ];
+
+    const G = {
+      mode: 'libre', role: 'fugitif', char: CHARS[0], weather: 'jour',
+      chap: Number(localStorage.getItem('mk_chap') || 0),
+      balorUnlocked: localStorage.getItem('mk_balor') === '1',
+      running: false, stamina: 100, score: 0, soundOn: true,
+      vy: 0, onGround: true, joyX: 0, joyY: 0, sprint: false,
+      keys: { w:false, s:false, a:false, d:false }
+    };
+    if (G.balorUnlocked) CHARS.find(c => c.id === 'balor').unlocked = true;
+    if (G.chap >= CHAPTERS.length) G.chap = CHAPTERS.length - 1;
+
+    // --- UI ---
+    function drawChars() {
+      const box = document.getElementById('charGrid');
+      box.innerHTML = '';
+      CHARS.forEach(c => {
+        const d = document.createElement('div');
+        d.className = 'btn ' + (G.char.id === c.id ? 'active ' : '') + (!c.unlocked ? 'locked' : '');
+        d.innerHTML = `${c.name}<br><span style="font-size:9px;color:#94a3b8">${c.unlocked ? c.info : '🔒 Finir Chap. 5'}</span>`;
+        d.onclick = () => {
+          if (!c.unlocked) return alert("Termine le Mode Histoire (Chapitre 5) pour débloquer Balor !");
+          G.char = c; drawChars();
+        };
+        box.appendChild(d);
+      });
+    }
+    drawChars();
+
+    function setMode(m, el) {
+      G.mode = m;
+      el.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('storyPanel').style.display = m === 'histoire' ? 'block' : 'none';
+      document.getElementById('multiPanel').style.display = m === 'multi' ? 'block' : 'none';
+      refreshStoryUI();
+    }
+    function refreshStoryUI() {
+      const ch = CHAPTERS[G.chap];
+      document.getElementById('stNum').innerText = ch.n;
+      document.getElementById('stTitle').innerText = ch.title;
+      document.getElementById('stDesc').innerText = ch.desc;
+    }
+    function setRole(r, el) {
+      G.role = r;
+      el.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+    }
+    function setWeather(w, el) {
+      G.weather = w;
+      el.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    // --- AUDIO Bruitages de course ---
+    let audioCtx = null, stepTimer = 0;
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      } else if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playTone(freq, dur, type = 'sine', vol = 0.08) {
+      if (!audioCtx || !G.soundOn) return;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      o.frequency.exponentialRampToValueAtTime(freq * 0.45, audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + dur + 0.02);
+    }
+    function toggleSound() {
+      G.soundOn = !G.soundOn;
+      document.getElementById('btnSound').innerText = G.soundOn ? '🔊 Son' : '🔇 Muet';
+    }
+
+    // --- JOYSTICK & CONTROLES ---
+    const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob');
+    let joyTouchId = null;
+    function updateJoy(cx, cy) {
+      const r = joyZone.getBoundingClientRect();
+      const ox = cx - (r.left + r.width / 2), oy = cy - (r.top + r.height / 2);
+      const maxR = 40, dist = Math.hypot(ox, oy), clamped = Math.min(dist, maxR);
+      const ang = Math.atan2(oy, ox);
+      const nx = Math.cos(ang) * clamped, ny = Math.sin(ang) * clamped;
+      joyKnob.style.left = (37 + nx) + 'px'; joyKnob.style.top = (37 + ny) + 'px';
+      G.joyX = dist > 6 ? nx / maxR : 0;
+      G.joyY = dist > 6 ? ny / maxR : 0;
+    }
+    joyZone.addEventListener('touchstart', e => {
+      e.preventDefault(); const t = e.changedTouches[0]; joyTouchId = t.identifier; updateJoy(t.clientX, t.clientY);
+    }, { passive: false });
+    joyZone.addEventListener('touchmove', e => {
+      e.preventDefault();
+      for (const t of e.changedTouches) if (t.identifier === joyTouchId) updateJoy(t.clientX, t.clientY);
+    }, { passive: false });
+    const resetJoy = () => { joyTouchId = null; G.joyX = 0; G.joyY = 0; joyKnob.style.left = '35px'; joyKnob.style.top = '35px'; };
+    joyZone.addEventListener('touchend', resetJoy); joyZone.addEventListener('touchcancel', resetJoy);
+
+    document.getElementById('btnJump').addEventListener('touchstart', e => { e.preventDefault(); triggerJump(); }, { passive: false });
+    document.getElementById('btnJump').addEventListener('mousedown', triggerJump);
+    document.getElementById('btnAction').addEventListener('touchstart', e => { e.preventDefault(); triggerAction(true); }, { passive: false });
+    document.getElementById('btnAction').addEventListener('touchend', e => { e.preventDefault(); triggerAction(false); }, { passive: false });
+    document.getElementById('btnAction').addEventListener('mousedown', () => triggerAction(true));
+    document.getElementById('btnAction').addEventListener('mouseup', () => triggerAction(false));
+
+    window.addEventListener('keydown', e => {
+      if (e.key === 'w' || e.key === 'ArrowUp') G.keys.w = true;
+      if (e.key === 's' || e.key === 'ArrowDown') G.keys.s = true;
+      if (e.key === 'a' || e.key === 'ArrowLeft') G.keys.a = true;
+      if (e.key === 'd' || e.key === 'ArrowRight') G.keys.d = true;
+      if (e.key === ' ') triggerJump();
+      if (e.key === 'Shift') triggerAction(true);
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === 'w' || e.key === 'ArrowUp') G.keys.w = false;
+      if (e.key === 's' || e.key === 'ArrowDown') G.keys.s = false;
+      if (e.key === 'a' || e.key === 'ArrowLeft') G.keys.a = false;
+      if (e.key === 'd' || e.key === 'ArrowRight') G.keys.d = false;
+      if (e.key === 'Shift') triggerAction(false);
+    });
+
+    function triggerJump() {
+      if (G.running && G.onGround) {
+        G.vy = 0.34; G.onGround = false;
+        playTone(260, 0.14, 'sine', 0.08);
+      }
+    }
+    function triggerAction(down) {
+      G.sprint = down;
+      const activeRole = G.mode === 'histoire' ? CHAPTERS[G.chap].role : G.role;
+      if (down && activeRole === 'police' && G.stamina >= 35) {
+        G.stamina -= 35;
+        playTone(720, 0.2, 'sawtooth', 0.09);
+        aiRunners.forEach(a => {
+          if (a.group.position.distanceTo(player.group.position) < 16) a.stun = 150;
+        });
+        showDialogue("⚡ Taser / Coup de sifflet ! Les fuyards proches sont ralentis !");
+      }
+    }
+
+    // --- TEXTURES PROCEDURALES REALISTES (Bitume, Immeubles, Trottoirs) ---
+    function makeRoadTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const x = c.getContext('2d');
+      x.fillStyle = '#262930'; x.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 4500; i++) {
+        x.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.12)';
+        x.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      }
+      // Trottoirs sur les bords
+      x.fillStyle = '#64748b'; x.fillRect(0, 0, 56, 512); x.fillRect(456, 0, 56, 512);
+      x.fillStyle = '#94a3b8'; x.fillRect(54, 0, 6, 512); x.fillRect(452, 0, 6, 512);
+      // Lignes blanches centrales
+      x.fillStyle = '#e2e8f0';
+      for (let y = 16; y < 512; y += 64) x.fillRect(252, y, 8, 34);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(16, 16);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeBuildingTexture(isNight) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+      const x = c.getContext('2d');
+      x.fillStyle = isNight ? '#1e293b' : '#475569';
+      x.fillRect(0, 0, 256, 512);
+      for (let row = 24; row < 480; row += 40) {
+        for (let col = 18; col < 230; col += 38) {
+          const lit = isNight ? Math.random() > 0.35 : Math.random() > 0.7;
+          x.fillStyle = lit ? '#fde047' : '#0f172a';
+          x.fillRect(col, row, 24, 26);
+          x.fillStyle = 'rgba(255,255,255,0.18)';
+          x.fillRect(col, row, 24, 4);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // --- CHARGEMENT MODELE 3D HUMAIN REALISTE (.GLB) ---
+    let baseHumanGLTF = null;
+    async function loadHumanModel() {
+      if (baseHumanGLTF) return baseHumanGLTF;
+      const loader = new GLTFLoader();
+      const urls = [
+        'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Soldier.glb',
+        'https://threejs.org/examples/models/gltf/Soldier.glb'
+      ];
+      for (const u of urls) {
+        try {
+          baseHumanGLTF = await loader.loadAsync(u);
+          return baseHumanGLTF;
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    function spawnRunner(colorHex, isPolice) {
+      const group = new THREE.Group();
+      let mixer = null, actions = {}, currentAnim = 'idle';
+
+      if (baseHumanGLTF) {
+        const model = SkeletonUtils.clone(baseHumanGLTF.scene);
+        model.scale.set(1.05, 1.05, 1.05);
+        model.traverse(obj => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            obj.material = obj.material.clone();
+            // Teinte réaliste sur l'équipement selon le personnage ou le camp Police
+            obj.material.color.lerp(new THREE.Color(isPolice ? 0x1d4ed8 : colorHex), 0.42);
+          }
+        });
+        group.add(model);
+
+        mixer = new THREE.AnimationMixer(model);
+        baseHumanGLTF.animations.forEach(clip => {
+          const n = clip.name.toLowerCase();
+          if (n.includes('idle')) actions.idle = mixer.clipAction(clip);
+          if (n.includes('walk')) actions.walk = mixer.clipAction(clip);
+          if (n.includes('run')) actions.run = mixer.clipAction(clip);
+        });
+        if (actions.idle) actions.idle.play();
+      } else {
+        // Secours si 100% hors-ligne
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.9, 6, 12), new THREE.MeshStandardMaterial({ color: isPolice ? 0x1d4ed8 : colorHex }));
+        body.position.y = 1.0; body.castShadow = true;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+        head.position.y = 1.75; head.castShadow = true;
+        group.add(body, head);
+      }
+
+      // Gyrophare d'épaule si Policier
+      let badge = null;
+      if (isPolice) {
+        badge = new THREE.Mesh(new THREE.SphereGeometry(0.11), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+        badge.position.set(0, 2.05, 0);
+        group.add(badge);
+      }
+
+      return { group, mixer, actions, currentAnim, badge,
+        setAnim(name) {
+          if (this.currentAnim === name || !this.actions[name]) return;
+          const prev = this.actions[this.currentAnim];
+          const next = this.actions[name];
+          if (prev) prev.fadeOut(0.18);
+          next.reset().fadeIn(0.18).play();
+          this.currentAnim = name;
+        }
+      };
+    }
+
+    // --- SCENE 3D ---
+    let scene, camera, renderer, clock, player, targetBeacon;
+    let buildings = [], obstacles = [], aiRunners = [], remoteRunners = {};
+
+    async function initWorld(activeRole) {
+      if (renderer) document.body.removeChild(renderer.domElement);
+      scene = new THREE.Scene();
+      clock = new THREE.Clock();
+      buildings = []; obstacles = []; aiRunners = []; remoteRunners = {};
+
+      const isNight = G.weather === 'nuit';
+      const skyColor = isNight ? 0x060b19 : (G.weather === 'crepuscule' ? 0xea580c : 0x60a5fa);
+      scene.background = new THREE.Color(skyColor);
+      scene.fog = new THREE.FogExp2(skyColor, isNight ? 0.011 : 0.0045);
+
+      camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 300);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+      document.body.appendChild(renderer.domElement);
+
+      // Lumières réalistes + Soleil avec ombres
+      scene.add(new THREE.HemisphereLight(isNight ? 0x3b82f6 : 0xe0f2fe, 0x1e293b, isNight ? 0.65 : 1.0));
+      const sun = new THREE.DirectionalLight(isNight ? 0x93c5fd : 0xfffbeb, isNight ? 0.9 : 1.8);
+      sun.position.set(25, 45, 25);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
+      sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
+      scene.add(sun);
+      scene.add(sun.target);
+
+      // Sol texturé (Routes + Trottoirs)
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(520, 520),
+        new THREE.MeshStandardMaterial({ map: makeRoadTexture(), roughness: 0.8 })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Immeubles réalistes avec fenêtres + Lampadaires
+      const bTex = makeBuildingTexture(isNight);
+      const bMat = new THREE.MeshStandardMaterial({ map: bTex, roughness: 0.6 });
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8 });
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+      for (let gx = -160; gx <= 160; gx += 32.5) {
+        for (let gz = -160; gz <= 160; gz += 32.5) {
+          if (Math.abs(gx) < 18 && Math.abs(gz) < 18) continue;
+          const w = 13 + Math.random() * 5, d = 13 + Math.random() * 5, h = 14 + Math.random() * 34;
+          const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bMat);
+          b.position.set(gx, h / 2, gz);
+          b.castShadow = true; b.receiveShadow = true;
+          scene.add(b);
+          buildings.push({ x: gx, z: gz, hw: w / 2 + 0.6, hd: d / 2 + 0.6 });
+
+          // Lampadaire au coin de certains blocs
+          if (Math.random() > 0.45) {
+            const lx = gx + w / 2 + 1.2, lz = gz + d / 2 + 1.2;
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 5.2, 8), poleMat);
+            pole.position.set(lx, 2.6, lz);
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28), bulbMat);
+            bulb.position.set(lx, 5.3, lz);
+            scene.add(pole, bulb);
+          }
+        }
+      }
+
+      // Barrières de police (à sauter !)
+      const barMat = new THREE.MeshStandardMaterial({ color: 0xef4444 });
+      const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc });
+      for (let i = 0; i < 24; i++) {
+        const bx = (Math.random() - 0.5) * 200, bz = (Math.random() - 0.5) * 200;
+        if (Math.hypot(bx, bz) < 14) continue;
+        const grp = new THREE.Group();
+        const top = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.35, 0.25), barMat);
+        top.position.y = 0.75; top.castShadow = true;
+        const mid = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.15, 0.27), stripeMat);
+        mid.position.y = 0.75;
+        const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.8, 0.35), stripeMat); leg1.position.set(-1.2, 0.4, 0);
+        const leg2 = leg1.clone(); leg2.position.x = 1.2;
+        grp.add(top, mid, leg1, leg2);
+        grp.position.set(bx, 0, bz);
+        scene.add(grp);
+        obstacles.push({ x: bx, z: bz, hw: 1.6, hd: 0.4 });
+      }
+
+      // Joueur humain 3D animé
+      player = spawnRunner(G.char.color, activeRole === 'police');
+      scene.add(player.group);
+      player.sun = sun;
+
+      // Coureurs IA (Policiers qui te poursuivent, ou Suspects à attraper)
+      for (let i = 0; i < 5; i++) {
+        const runner = spawnRunner(0xef4444, activeRole === 'fugitif');
+        const ang = (i / 5) * Math.PI * 2;
+        runner.group.position.set(Math.cos(ang) * 26, 0, Math.sin(ang) * 26);
+        scene.add(runner.group);
+        aiRunners.push({ ...runner, speed: 0.13 + Math.random() * 0.035, stun: 0 });
+      }
+
+      // Balise objectif lumineuse
+      targetBeacon = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.85),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true })
+      );
+      moveTarget();
+      scene.add(targetBeacon);
+    }
+
+    function moveTarget() {
+      let tx, tz;
+      do {
+        tx = (Math.random() - 0.5) * 180; tz = (Math.random() - 0.5) * 180;
+      } while (buildings.some(b => Math.abs(tx - b.x) < b.hw + 2 && Math.abs(tz - b.z) < b.hd + 2));
+      targetBeacon.position.set(tx, 1.4, tz);
+    }
+
+    function showDialogue(txt) {
+      const el = document.getElementById('dialogue');
+      el.innerText = txt; el.style.display = 'block';
+      setTimeout(() => { if (G.running) el.style.display = 'none'; }, 5500);
+    }
+
+    // --- MULTIJOUEUR PEERJS ---
+    let peer = null, isHost = false, hostConn = null, guestConns = [];
+    function setNetStatus(t) { document.getElementById('netStatus').innerText = "Statut : " + t; }
+
+    function hostRoom() {
+      const code = "MK" + Math.floor(1000 + Math.random() * 9000);
+      document.getElementById('myCode').innerText = "Code : " + code;
+      setNetStatus("Connexion...");
+      if (peer) peer.destroy();
+      isHost = true; guestConns = [];
+      peer = new Peer("mkrun-" + code);
+      peer.on('open', () => setNetStatus("Salle prête ! Code : " + code));
+      peer.on('connection', conn => {
+        guestConns.push(conn);
+        setNetStatus(guestConns.length + " joueur(s) connecté(s)");
+        conn.on('data', d => {
+          syncRemote(conn.peer, d);
+          guestConns.forEach(c => { if (c !== conn && c.open) c.send({ id: conn.peer, ...d }); });
+        });
+      });
+    }
+
+    function joinRoom() {
+      const code = document.getElementById('joinCode').value.trim().toUpperCase();
+      if (!code) return alert("Entre le code de salle !");
+      setNetStatus("Recherche de " + code + "...");
+      if (peer) peer.destroy();
+      isHost = false;
+      peer = new Peer();
+      peer.on('open', () => {
+        hostConn = peer.connect("mkrun-" + code);
+        hostConn.on('open', () => setNetStatus("Connecté à " + code + " !"));
+        hostConn.on('data', d => syncRemote(d.id || 'host', d));
+      });
+    }
+
+    function syncRemote(id, d) {
+      if (!scene || typeof d.x !== 'number') return;
+      if (!remoteRunners[id]) {
+        remoteRunners[id] = spawnRunner(d.color || 0x22c55e, d.role === 'police');
+        scene.add(remoteRunners[id].group);
+      }
+      const rr = remoteRunners[id];
+      rr.group.position.set(d.x, d.y || 0, d.z);
+      rr.group.rotation.y = d.rot;
+      rr.setAnim(d.anim || 'idle');
+    }
+
+    // --- LANCEMENT ---
+    async function startGame() {
+      initAudio();
+      document.getElementById('loading').style.display = 'flex';
+      await loadHumanModel();
+      document.getElementById('loading').style.display = 'none';
+
+      document.getElementById('menu').style.display = 'none';
+      document.getElementById('hud').style.display = 'block';
+      G.running = true; G.stamina = 100; G.score = 0; G.vy = 0; G.onGround = true;
+
+      const activeRole = G.mode === 'histoire' ? CHAPTERS[G.chap].role : G.role;
+      document.getElementById('hudPilot').innerText = `${activeRole === 'police' ? '🚓' : '🏃'} ${G.char.name}`;
+      document.getElementById('btnAction').innerText = activeRole === 'police' ? 'TASER ⚡' : 'SPRINT';
+
+      await initWorld(activeRole);
+      if (G.mode === 'histoire') showDialogue(CHAPTERS[G.chap].intro);
+      else showDialogue(activeRole === 'police' ? "Cours attraper les fuyards ! Utilise TASER ⚡ pour les stopper !" : "Cours et saute par-dessus les barrières pour semer les policiers !");
+      loop();
+    }
+
+    function stopGame() {
+      G.running = false;
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('menu').style.display = 'flex';
+    }
+
+    function drawRadar(activeRole) {
+      const ctx = document.getElementById('radar').getContext('2d');
+      ctx.clearRect(0, 0, 92, 92);
+      ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(46, 46, 4, 0, Math.PI * 2); ctx.fill();
+      const plot = (wx, wz, col, r = 3) => {
+        const dx = (wx - player.group.position.x) * 0.45, dz = (wz - player.group.position.z) * 0.45;
+        if (Math.hypot(dx, dz) > 41) return;
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(46 + dx, 46 + dz, r, 0, Math.PI * 2); ctx.fill();
+      };
+      plot(targetBeacon.position.x, targetBeacon.position.z, '#facc15', 4);
+      aiRunners.forEach(a => plot(a.group.position.x, a.group.position.z, activeRole === 'fugitif' ? '#ef4444' : '#22c55e', 3));
+      Object.values(remoteRunners).forEach(r => plot(r.group.position.x, r.group.position.z, '#c084fc', 4));
+    }
+
+    let netTick = 0;
+    function loop() {
+      if (!G.running) return;
+      requestAnimationFrame(loop);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const activeRole = G.mode === 'histoire' ? CHAPTERS[G.chap].role : G.role;
+
+      // Vecteur de course (Joystick + Clavier)
+      let mx = G.joyX + (G.keys.d ? 1 : 0) - (G.keys.a ? 1 : 0);
+      let mz = G.joyY + (G.keys.s ? 1 : 0) - (G.keys.w ? 1 : 0);
+      const mag = Math.hypot(mx, mz);
+      if (mag > 1) { mx /= mag; mz /= mag; }
+
+      const isMoving = mag > 0.1;
+      const sprinting = isMoving && G.sprint && G.stamina > 1 && activeRole === 'fugitif';
+      if (sprinting) G.stamina = Math.max(0, G.stamina - 0.55);
+      else G.stamina = Math.min(100, G.stamina + 0.25);
+
+      const baseSpd = 0.175 * G.char.spd * (sprinting ? 1.48 : 1.0);
+      if (isMoving) {
+        player.group.position.x += mx * baseSpd;
+        player.group.position.z += mz * baseSpd;
+        player.group.rotation.y = Math.atan2(mx, mz) + Math.PI;
+        player.setAnim(sprinting || mag > 0.55 ? 'run' : 'walk');
+
+        if (G.onGround && ++stepTimer % (sprinting ? 12 : 17) === 0) playTone(110, 0.05, 'triangle', 0.04);
+      } else {
+        player.setAnim('idle');
+      }
+
+      // Gravité & Saut
+      if (!G.onGround) {
+        player.group.position.y += G.vy;
+        G.vy -= 0.018;
+        if (player.group.position.y <= 0) { player.group.position.y = 0; G.vy = 0; G.onGround = true; }
+      }
+
+      // Collisions Immeubles
+      buildings.forEach(b => {
+        const dx = player.group.position.x - b.x, dz = player.group.position.z - b.z;
+        if (Math.abs(dx) < b.hw && Math.abs(dz) < b.hd) {
+          const ox = b.hw - Math.abs(dx), oz = b.hd - Math.abs(dz);
+          if (ox < oz) player.group.position.x += dx > 0 ? ox : -ox;
+          else player.group.position.z += dz > 0 ? oz : -oz;
+        }
+      });
+
+      // Collisions Barrières (si on ne saute pas par-dessus !)
+      if (player.group.position.y < 0.75) {
+        obstacles.forEach(o => {
+          const dx = player.group.position.x - o.x, dz = player.group.position.z - o.z;
+          if (Math.abs(dx) < o.hw && Math.abs(dz) < o.hd) {
+            const ox = o.hw - Math.abs(dx), oz = o.hd - Math.abs(dz);
+            if (ox < oz) player.group.position.x += dx > 0 ? ox : -ox;
+            else player.group.position.z += dz > 0 ? oz : -oz;
+          }
+        });
+      }
+
+      if (player.mixer) player.mixer.update(dt);
+
+      // Poursuite des coureurs IA
+      const blink = Math.floor(Date.now() / 160) % 2 === 0;
+      aiRunners.forEach(ai => {
+        if (ai.stun > 0) ai.stun--;
+        const spd = ai.stun > 0 ? ai.speed * 0.25 : ai.speed;
+        const dx = player.group.position.x - ai.group.position.x;
+        const dz = player.group.position.z - ai.group.position.z;
+        const vx = activeRole === 'fugitif' ? dx : -dx;
+        const vz = activeRole === 'fugitif' ? dz : -dz;
+        const dist = Math.hypot(vx, vz) || 1;
+
+        ai.group.position.x += (vx / dist) * spd;
+        ai.group.position.z += (vz / dist) * spd;
+        ai.group.rotation.y = Math.atan2(vx, vz) + Math.PI;
+        ai.setAnim(ai.stun > 0 ? 'walk' : 'run');
+        if (ai.mixer) ai.mixer.update(dt);
+        if (ai.badge) ai.badge.material.color.setHex(blink ? 0xef4444 : 0x3b82f6);
+
+        // Contact Police <-> Fugitif !
+        if (dist < 1.35 && player.group.position.y < 1.0) {
+          playTone(180, 0.2, 'square', 0.1);
+          if (activeRole === 'police') {
+            G.score++;
+            ai.group.position.set((Math.random() - 0.5) * 90, 0, (Math.random() - 0.5) * 90);
+            checkGoal();
+          } else {
+            // Repoussé par le policier
+            player.group.position.x += (vx / dist) * 3.5;
+            player.group.position.z += (vz / dist) * 3.5;
+            G.stamina = Math.max(0, G.stamina - 25);
+          }
+        }
+      });
+
+      Object.values(remoteRunners).forEach(rr => { if (rr.mixer) rr.mixer.update(dt); });
+
+      // Balise objectif
+      targetBeacon.rotation.y += 0.05;
+      if (player.group.position.distanceTo(targetBeacon.position) < 2.2) {
+        G.score++;
+        playTone(640, 0.15, 'sine', 0.1);
+        moveTarget();
+        checkGoal();
+      }
+
+      // Envoi Multijoueur
+      if (G.mode === 'multi' && ++netTick % 3 === 0) {
+        const p = {
+          x: +player.group.position.x.toFixed(2),
+          y: +player.group.position.y.toFixed(2),
+          z: +player.group.position.z.toFixed(2),
+          rot: +player.group.rotation.y.toFixed(3),
+          anim: player.currentAnim, role: activeRole, color: G.char.color
+        };
+        if (isHost) guestConns.forEach(c => { if (c.open) c.send({ id: 'host', ...p }); });
+        else if (hostConn && hostConn.open) hostConn.send(p);
+      }
+
+      // Caméra 3e personne fluide qui suit le coureur + ombres dynamiques
+      player.sun.position.set(player.group.position.x + 22, 42, player.group.position.z + 22);
+      player.sun.target.position.copy(player.group.position);
+      camera.position.lerp(new THREE.Vector3(
+        player.group.position.x,
+        player.group.position.y + 4.4,
+        player.group.position.z + 7.2
+      ), 0.14);
+      camera.lookAt(player.group.position.x, player.group.position.y + 1.4, player.group.position.z - 2);
+
+      document.getElementById('hudStamina').innerText = `⚡ ${Math.round(G.stamina)}%`;
+      const goal = G.mode === 'histoire' ? CHAPTERS[G.chap].goal : '∞';
+      document.getElementById('hudScore').innerText = `${G.score} / ${goal}`;
+      drawRadar(activeRole);
+
+      renderer.render(scene, camera);
+    }
+
+    function checkGoal() {
+      if (G.mode !== 'histoire') return;
+      const ch = CHAPTERS[G.chap];
+      if (G.score >= ch.goal) {
+        if (G.chap < CHAPTERS.length - 1) {
+          G.chap++;
+          localStorage.setItem('mk_chap', String(G.chap));
+          alert(`Chapitre ${ch.n} terminé ! Chapitre ${CHAPTERS[G.chap].n} débloqué !`);
+          stopGame(); refreshStoryUI();
+        } else {
+          localStorage.setItem('mk_balor', '1');
+          CHARS.find(c => c.id === 'balor').unlocked = true;
+          alert("BRAVO ! MK a retrouvé son grand frère BALOR ! Balor est maintenant jouable !");
+          drawChars(); stopGame();
+        }
+      }
+    }
+
+    Object.assign(window, { setMode, setRole, setWeather, hostRoom, joinRoom, startGame, stopGame, toggleSound });
+  </script>
+</body>
+</html>
