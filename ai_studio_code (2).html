@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MK: CITY CHASE 3D — Subway Edition</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0b1120; color: #fff; font-family: 'Segoe UI', system-ui, Arial, sans-serif; touch-action: none; }
+    canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+
+    /* MENU */
+    #menu {
+      position: fixed; inset: 0; background: linear-gradient(170deg, #1d4ed8 0%, #0f172a 55%, #020617 100%);
+      display: flex; flex-direction: column; justify-content: space-between; padding: 14px; z-index: 30; overflow-y: auto; touch-action: pan-y;
+    }
+    .title { text-align: center; font-size: 26px; font-weight: 900; color: #facc15; text-shadow: 0 3px 0 #b45309, 0 0 18px #f59e0b88; letter-spacing: 1px; }
+    .sub { text-align: center; font-size: 12px; color: #e2e8f0; margin-top: 2px; font-weight: 600; }
+
+    .card { background: rgba(15, 23, 42, 0.78); border: 2px solid rgba(255,255,255,0.15); border-radius: 14px; padding: 10px; margin-top: 8px; }
+    .card h3 { font-size: 12px; color: #38bdf8; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn {
+      flex: 1; min-width: 96px; padding: 9px 6px; border-radius: 10px; border: 2px solid #334155;
+      background: #1e293b; color: #f1f5f9; font-size: 11px; font-weight: 800; text-align: center; cursor: pointer;
+    }
+    .btn.active { border-color: #facc15; background: #0369a1; color: #fff; box-shadow: 0 0 12px #38bdf866; }
+    .btn.fugitif.active { border-color: #fb923c; background: #c2410c; }
+    .btn.police.active { border-color: #60a5fa; background: #1d4ed8; }
+    .btn.locked { opacity: 0.45; }
+
+    .multi-box { display: none; margin-top: 8px; font-size: 12px; background: rgba(0,0,0,0.4); padding: 8px; border-radius: 8px; }
+    .multi-box input {
+      width: 110px; padding: 6px; border-radius: 6px; border: 1px solid #475569;
+      background: #020617; color: #facc15; font-weight: bold; text-align: center; text-transform: uppercase;
+    }
+    .mini-btn { padding: 6px 10px; border: none; border-radius: 6px; background: #0284c7; color: #fff; font-weight: bold; cursor: pointer; }
+
+    .go-btn {
+      margin-top: 10px; width: 100%; padding: 15px; border: none; border-radius: 14px;
+      background: linear-gradient(90deg, #22c55e, #16a34a); border-bottom: 4px solid #14532d;
+      color: #fff; font-size: 17px; font-weight: 900; cursor: pointer; letter-spacing: 0.5px;
+    }
+
+    /* HUD */
+    #hud { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 20; }
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; padding: 10px; gap: 6px; }
+    .hud-left { display: flex; flex-direction: column; gap: 4px; }
+    .hud-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .pill {
+      background: rgba(15, 23, 42, 0.85); border: 2px solid #475569; padding: 5px 10px;
+      border-radius: 20px; font-size: 13px; font-weight: 900;
+    }
+    .pill.gold { border-color: #facc15; color: #fde047; }
+    .pill.blue { border-color: #38bdf8; color: #7dd3fc; }
+    .pill.danger { border-color: #ef4444; background: rgba(153, 27, 27, 0.9); animation: pulse 0.4s infinite alternate; }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+    .hud-btn { pointer-events: auto; background: #1e293b; border: 2px solid #64748b; color: #fff; padding: 5px 10px; border-radius: 20px; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .hud-btn.red { background: #dc2626; border-color: #fca5a5; }
+
+    #storyBanner {
+      position: fixed; top: 64px; left: 50%; transform: translateX(-50%); width: min(92vw, 480px);
+      background: rgba(15, 23, 42, 0.92); border: 2px solid #facc15; border-radius: 12px;
+      padding: 8px 12px; font-size: 12px; font-weight: 700; text-align: center; color: #fef08a; display: none;
+    }
+
+    #chaseBarBox {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); width: min(72vw, 320px);
+      background: rgba(2, 6, 23, 0.82); border: 2px solid #475569; border-radius: 14px; padding: 6px 10px; text-align: center;
+    }
+    #chaseBarLabel { font-size: 11px; font-weight: 900; margin-bottom: 4px; color: #e2e8f0; }
+    .bar-bg { width: 100%; height: 8px; background: #1e293b; border-radius: 6px; overflow: hidden; }
+    #chaseFill { height: 100%; width: 50%; background: #38bdf8; transition: width 0.15s; }
+
+    .swipe-hint {
+      position: fixed; bottom: 64px; left: 50%; transform: translateX(-50%);
+      font-size: 11px; color: rgba(255,255,255,0.75); font-weight: 700; text-shadow: 0 1px 3px #000; text-align: center;
+    }
+
+    /* Bouton optionnel tactile rapide en bas à droite pour Saut / Roulade */
+    .quick-btns {
+      position: fixed; bottom: 16px; right: 12px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto;
+    }
+    .qbtn {
+      width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45);
+      background: rgba(15,23,42,0.72); color: #fff; font-weight: 900; font-size: 11px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Écran Fin de course */
+    #gameOver {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.88); z-index: 35;
+      display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center;
+    }
+    #gameOver h2 { font-size: 28px; font-weight: 900; color: #facc15; margin-bottom: 10px; }
+    #gameOver p { font-size: 14px; color: #cbd5e1; margin-bottom: 18px; }
+    .over-btns { display: flex; gap: 12px; width: min(320px, 90vw); }
+  </style>
+</head>
+<body>
+
+  <!-- MENU -->
+  <div id="menu">
+    <div>
+      <div class="title">MK: CITY CHASE 3D</div>
+      <div class="sub">Style Subway Surfers • Policier ou Fugitif • Histoire Balor</div>
+
+      <div class="card">
+        <h3>1. Mode de Jeu</h3>
+        <div class="grid">
+          <div class="btn active" onclick="setMode('libre', this)">🏃 Mode Normal</div>
+          <div class="btn" onclick="setMode('histoire', this)">📖 Mode Histoire (Balor)</div>
+          <div class="btn" onclick="setMode('multi', this)">🌐 Multijoueur</div>
+        </div>
+        <div id="storyPanel" style="display:none; margin-top:8px; font-size:12px; color:#fde047;">
+          Chapitre <span id="stNum">1</span>/5 : <b id="stTitle"></b>
+          <div id="stDesc" style="color:#cbd5e1; font-size:11px; margin-top:2px;"></div>
+        </div>
+        <div id="multiPanel" class="multi-box">
+          <div style="margin-bottom:6px;">
+            <button class="mini-btn" onclick="hostRoom()">Créer une salle</button>
+            <span id="myCode" style="margin-left:8px; color:#4ade80; font-weight:bold;"></span>
+          </div>
+          <div>
+            Rejoindre : <input id="joinCode" placeholder="CODE" maxlength="8" />
+            <button class="mini-btn" onclick="joinRoom()">Rejoindre</button>
+          </div>
+          <div id="netStatus" style="margin-top:5px; font-size:11px; color:#94a3b8;">Statut : Hors ligne</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>2. Choisis ton Rôle (Mode Normal & Histoire)</h3>
+        <div class="grid">
+          <div class="btn fugitif active" onclick="setRole('fugitif', this)">🔥 FUGITIF (Tu fuis la Police)</div>
+          <div class="btn police" onclick="setRole('police', this)">🚓 POLICIER (Tu poursuis le Fugitif)</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>3. Choisis ton Personnage (Foot • Musique • Ciné • MK & Balor)</h3>
+        <div class="grid" id="charGrid"></div>
+      </div>
+    </div>
+
+    <button class="go-btn" onclick="startGame()">COURIR MAINTENANT !</button>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="hud-row">
+          <div class="pill gold" id="hudCoins">🪙 0</div>
+          <div class="pill blue" id="hudDist">0 m</div>
+          <div class="pill" id="hudBonus" style="display:none; border-color:#22c55e; color:#4ade80;">🧲 AIMANT</div>
+        </div>
+        <div class="hud-row">
+          <div class="pill" id="hudRole">MK • FUGITIF</div>
+          <div class="pill danger" id="hudAlert" style="display:none;">⚠️ POLICE JUSTE DERRIÈRE !</div>
+        </div>
+      </div>
+      <div class="hud-row">
+        <button class="hud-btn" id="btnSound" onclick="toggleSound()">🔊</button>
+        <button class="hud-btn red" onclick="stopGame()">Menu</button>
+      </div>
+    </div>
+
+    <div id="storyBanner"></div>
+
+    <div class="swipe-hint" id="swipeHint">Glisse ton doigt : ◀ ▶ Voie • ▲ Sauter • ▼ Roulade</div>
+
+    <div id="chaseBarBox">
+      <div id="chaseBarLabel">Distance de poursuite</div>
+      <div class="bar-bg"><div id="chaseFill"></div></div>
+    </div>
+
+    <div class="quick-btns">
+      <div class="qbtn" id="btnJump">SAUT ▲</div>
+      <div class="qbtn" id="btnRoll">ROULE ▼</div>
+    </div>
+  </div>
+
+  <!-- FIN DE COURSE -->
+  <div id="gameOver">
+    <h2 id="overTitle">ATTRAPÉ !</h2>
+    <p id="overText"></p>
+    <div class="over-btns">
+      <button class="go-btn" style="margin:0; background:#0284c7; border-color:#075985;" onclick="stopGame()">MENU</button>
+      <button class="go-btn" style="margin:0;" onclick="restartGame()">REJOUER</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+    }
+  }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+    // --- PERSONNAGES ---
+    const CHARS = [
+      { id: 'mk', name: 'MK (Héros)', tag: 'Sweat Orange', shirt: 0xf97316, pants: 0x1e293b, skin: 0x8d5524, hat: 0x0f172a, num: '01', unlocked: true },
+      { id: 'cr07', name: 'CR-07 (Foot)', tag: 'Maillot Rouge #7', shirt: 0xdc2626, pants: 0xffffff, skin: 0xd2996c, hat: 0x111827, num: '7', unlocked: true },
+      { id: 'leo10', name: 'Léo M-10 (Foot)', tag: 'Ciel/Blanc #10', shirt: 0x38bdf8, pants: 0x0f172a, skin: 0xe0ac69, hat: 0x3f2a1d, num: '10', unlocked: true },
+      { id: 'kylian', name: 'Kylian V-Max', tag: 'Maillot Bleu #9', shirt: 0x1d4ed8, pants: 0x111827, skin: 0x6f4323, hat: 0x09090b, num: '9', unlocked: true },
+      { id: 'nova', name: 'DJ Nova (Musique)', tag: 'Veste Néon', shirt: 0xd946ef, pants: 0x18181b, skin: 0x7c4a26, hat: 0x22d3ee, num: 'DJ', unlocked: true },
+      { id: 'torque', name: 'Vin Torque (Ciné)', tag: 'Débardeur Blanc', shirt: 0xe2e8f0, pants: 0x334155, skin: 0xd8a47f, hat: 0xd8a47f, num: 'VT', unlocked: true },
+      { id: 'wick', name: 'Agent Wick-9', tag: 'Costume Noir', shirt: 0x111827, pants: 0x09090b, skin: 0xe0ac69, hat: 0x09090b, num: 'W9', unlocked: true },
+      { id: 'tokyo', name: 'Tokyo-X (Série)', tag: 'Combinaison Rouge', shirt: 0xe11d48, pants: 0xbe123c, skin: 0xe5b890, hat: 0x1f2937, num: 'TX', unlocked: true },
+      { id: 'balor', name: 'BALOR (Grand Frère)', tag: 'Roi de la Ville', shirt: 0x09090b, pants: 0x0f172a, skin: 0x8d5524, hat: 0xfacc15, num: 'B', unlocked: false }
+    ];
+
+    const CHAPTERS = [
+      { n: 1, title: "Fuite du Métro", goalCoins: 35, goalDist: 280,
+        intro: "MK : « Balor a disparu ! Je dois semer le policier et ramasser 35 pièces sur 280m ! »" },
+      { n: 2, title: "Course sur les Toits", goalCoins: 50, goalDist: 420,
+        intro: "DJ Nova : « Saute sur les trains MK ! Atteins 420m pour trouver le message de Balor ! »" },
+      { n: 3, title: "L'Infiltration (Police)", forceRole: 'police', goalArrests: 2,
+        intro: "MK (Infiltré) : « Je mets l'uniforme ! Je dois rattraper et arrêter 2 suspects devant moi ! »" },
+      { n: 4, title: "L'Alerte Générale", goalCoins: 70, goalDist: 600,
+        intro: "MK : « Toute la ville me cherche ! Fonce sur 600m sans te faire attraper ! »" },
+      { n: 5, title: "MK retrouve BALOR !", goalCoins: 90, goalDist: 750,
+        intro: "BALOR : « Petit frère ! Prouve ta vitesse sur 750m et je te rejoins ! »" }
+    ];
+
+    const G = {
+      mode: 'libre', role: 'fugitif', char: CHARS[0],
+      chap: Number(localStorage.getItem('mk_chap') || 0),
+      balorUnlocked: localStorage.getItem('mk_balor') === '1',
+      totalCoins: Number(localStorage.getItem('mk_coins') || 0),
+      running: false, soundOn: true,
+      lane: 1, targetX: 0, // Voies : 0 (-3.2), 1 (0), 2 (+3.2)
+      y: 0, vy: 0, onGround: true, rollTimer: 0, stumbleTimer: 0,
+      speed: 0.42, dist: 0, coins: 0, arrests: 0,
+      dangerTimer: 0, // >0 quand policier colle derrière (Fugitif)
+      fugitiveGap: 28, // distance devant (Policier)
+      magnetTimer: 0, sneakerTimer: 0, boostTimer: 0,
+      comboCoins: 0, comboTick: 0
+    };
+    if (G.balorUnlocked) CHARS.find(c => c.id === 'balor').unlocked = true;
+    if (G.chap >= CHAPTERS.length) G.chap = CHAPTERS.length - 1;
+
+    const LANE_X = [-3.2, 0, 3.2];
+
+    // --- UI ---
+    function drawChars() {
+      const box = document.getElementById('charGrid');
+      box.innerHTML = '';
+      CHARS.forEach(c => {
+        const d = document.createElement('div');
+        d.className = 'btn ' + (G.char.id === c.id ? 'active ' : '') + (!c.unlocked ? 'locked' : '');
+        d.innerHTML = `${c.name}<br><span style="font-size:9px;color:#cbd5e1">${c.unlocked ? c.tag : '🔒 Finir Chap. 5'}</span>`;
+        d.onclick = () => {
+          if (!c.unlocked) return alert("Termine les 5 chapitres du Mode Histoire pour débloquer Balor !");
+          G.char = c; drawChars();
+        };
+        box.appendChild(d);
+      });
+    }
+    drawChars();
+
+    function setMode(m, el) {
+      G.mode = m;
+      el.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('storyPanel').style.display = m === 'histoire' ? 'block' : 'none';
+      document.getElementById('multiPanel').style.display = m === 'multi' ? 'block' : 'none';
+      refreshStoryUI();
+    }
+    function refreshStoryUI() {
+      const ch = CHAPTERS[G.chap];
+      document.getElementById('stNum').innerText = ch.n;
+      document.getElementById('stTitle').innerText = ch.title;
+      document.getElementById('stDesc').innerText = ch.goalArrests
+        ? `Rôle : POLICIER — Rattrape et arrête ${ch.goalArrests} fuyards !`
+        : `Objectif : Cours ${ch.goalDist}m et ramasse ${ch.goalCoins} pièces !`;
+    }
+    function setRole(r, el) {
+      G.role = r;
+      el.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    // --- AUDIO STYLE SUBWAY SURFERS ---
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      } else if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+    function playCoinSound() {
+      if (!audioCtx || !G.soundOn) return;
+      const now = audioCtx.currentTime;
+      const pitch = 980 + Math.min(G.comboCoins, 10) * 55;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(pitch, now);
+      o.frequency.setValueAtTime(pitch * 1.32, now + 0.045);
+      g.gain.setValueAtTime(0.09, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      o.connect(g).connect(audioCtx.destination); o.start(now); o.stop(now + 0.17);
+    }
+    function playJumpSound() {
+      if (!audioCtx || !G.soundOn) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(220, now);
+      o.frequency.exponentialRampToValueAtTime(580, now + 0.16);
+      g.gain.setValueAtTime(0.11, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      o.connect(g).connect(audioCtx.destination); o.start(now); o.stop(now + 0.19);
+    }
+    function playRollSound() {
+      if (!audioCtx || !G.soundOn) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(260, now);
+      o.frequency.exponentialRampToValueAtTime(90, now + 0.14);
+      g.gain.setValueAtTime(0.06, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      o.connect(g).connect(audioCtx.destination); o.start(now); o.stop(now + 0.16);
+    }
+    function playWhistleOrCrash(isArrest) {
+      if (!audioCtx || !G.soundOn) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = isArrest ? 'triangle' : 'square';
+      o.frequency.setValueAtTime(isArrest ? 523 : 160, now);
+      o.frequency.setValueAtTime(isArrest ? 784 : 85, now + 0.08);
+      g.gain.setValueAtTime(0.12, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      o.connect(g).connect(audioCtx.destination); o.start(now); o.stop(now + 0.26);
+    }
+    function toggleSound() {
+      G.soundOn = !G.soundOn;
+      document.getElementById('btnSound').innerText = G.soundOn ? '🔊' : '🔇';
+    }
+
+    // --- CONTROLES SWIPE ULTRA-REACTIFS + CLAVIER ---
+    let sx = 0, sy = 0, swiped = false;
+    window.addEventListener('touchstart', e => {
+      if (!G.running) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; swiped = false;
+    }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      if (!G.running || swiped) return;
+      const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+      if (Math.hypot(dx, dy) < 24) return;
+      swiped = true;
+      if (Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
+      else if (dy < 0) doJump();
+      else doRoll();
+    }, { passive: true });
+
+    document.getElementById('btnJump').addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); doJump(); }, { passive: false });
+    document.getElementById('btnRoll').addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); doRoll(); }, { passive: false });
+    document.getElementById('btnJump').onclick = doJump;
+    document.getElementById('btnRoll').onclick = doRoll;
+
+    window.addEventListener('keydown', e => {
+      if (!G.running) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a') moveLane(-1);
+      if (e.key === 'ArrowRight' || e.key === 'd') moveLane(1);
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') doJump();
+      if (e.key === 'ArrowDown' || e.key === 's') doRoll();
+    });
+
+    function moveLane(dir) {
+      const next = Math.max(0, Math.min(2, G.lane + dir));
+      if (next !== G.lane) {
+        G.lane = next;
+        G.targetX = LANE_X[G.lane];
+      }
+    }
+    function doJump() {
+      if (!G.running) return;
+      if (G.onGround || G.vy < 0.05 && G.y <= getGroundHeightAt(G.lane, 0) + 0.15) {
+        G.vy = G.sneakerTimer > 0 ? 0.50 : 0.39;
+        G.onGround = false;
+        G.rollTimer = 0;
+        playJumpSound();
+      }
+    }
+    function doRoll() {
+      if (!G.running) return;
+      G.rollTimer = 36;
+      if (!G.onGround) G.vy = Math.min(G.vy, -0.45); // Descente rapide en plein saut !
+      playRollSound();
+    }
+
+    // --- CREATION D'UN VRAI PERSONNAGE STYLE SUBWAY SURFERS (Articulé) ---
+    function createAthleticRunner(cfg, isPolice) {
+      const root = new THREE.Group();
+      const torsoGroup = new THREE.Group();
+      torsoGroup.position.y = 1.05;
+      root.add(torsoGroup);
+
+      const shirtCol = isPolice ? 0x1d4ed8 : cfg.shirt;
+      const pantsCol = isPolice ? 0x0f172a : cfg.pants;
+      const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skin, roughness: 0.6 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: shirtCol, roughness: 0.5 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: pantsCol, roughness: 0.65 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: isPolice ? 0x111827 : 0xfacc15, roughness: 0.4 });
+
+      // Torse + Sac à dos / Badge
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.32), shirtMat);
+      chest.position.y = 0.32; chest.castShadow = true;
+      torsoGroup.add(chest);
+
+      const pack = new THREE.Mesh(
+        new THREE.BoxGeometry(0.42, 0.48, 0.18),
+        new THREE.MeshStandardMaterial({ color: isPolice ? 0xfacc15 : 0x0f172a })
+      );
+      pack.position.set(0, 0.34, 0.22); // Sur le dos (+Z)
+      torsoGroup.add(pack);
+
+      // Tête + Visage + Casquette/Cheveux
+      const headGroup = new THREE.Group();
+      headGroup.position.y = 0.85;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), skinMat);
+      head.castShadow = true;
+      const cap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.255, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        new THREE.MeshStandardMaterial({ color: isPolice ? 0x1e3a8a : cfg.hat })
+      );
+      cap.position.y = 0.03;
+      const visor = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.05, 0.2),
+        new THREE.MeshStandardMaterial({ color: isPolice ? 0x0f172a : 0xfacc15 })
+      );
+      visor.position.set(0, 0.07, -0.22); // Visière vers l'avant (-Z)
+      headGroup.add(head, cap, visor);
+      torsoGroup.add(headGroup);
+
+      // Bras articulés (Épaule + Coude + Main)
+      function makeArm(side) {
+        const shoulder = new THREE.Group();
+        shoulder.position.set(side * 0.37, 0.58, 0);
+        const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.24, 6, 8), shirtMat);
+        upper.position.y = -0.16; upper.castShadow = true;
+        const fore = new THREE.Group();
+        fore.position.y = -0.32;
+        const low = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.24, 6, 8), skinMat);
+        low.position.y = -0.14; low.castShadow = true;
+        fore.add(low);
+        shoulder.add(upper, fore);
+        torsoGroup.add(shoulder);
+        return { shoulder, fore };
+      }
+      const armL = makeArm(-1), armR = makeArm(1);
+
+      // Jambes articulées (Hanche + Genou + Basket)
+      function makeLeg(side) {
+        const hip = new THREE.Group();
+        hip.position.set(side * 0.16, 1.0, 0);
+        const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.32, 6, 8), pantsMat);
+        thigh.position.y = -0.22; thigh.castShadow = true;
+        const knee = new THREE.Group();
+        knee.position.y = -0.45;
+        const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.30, 6, 8), pantsMat);
+        shin.position.y = -0.20; shin.castShadow = true;
+        const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.38), shoeMat);
+        shoe.position.set(0, -0.44, -0.07); shoe.castShadow = true;
+        knee.add(shin, shoe);
+        hip.add(thigh, knee);
+        root.add(hip);
+        return { hip, knee };
+      }
+      const legL = makeLeg(-1), legR = makeLeg(1);
+
+      // Gyrophare Policier sur le dos/épaule
+      let siren = null;
+      if (isPolice) {
+        siren = new THREE.Mesh(new THREE.SphereGeometry(0.12), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+        siren.position.set(0, 1.25, 0);
+        torsoGroup.add(siren);
+      }
+
+      return { root, torsoGroup, armL, armR, legL, legR, siren };
+    }
+
+    function animateRunner(r, t, mode) {
+      if (mode === 'roll') {
+        r.root.scale.set(1, 0.52, 1);
+        r.torsoGroup.rotation.x = -t * 14;
+        return;
+      }
+      r.root.scale.set(1, 1, 1);
+
+      if (mode === 'jump') {
+        r.torsoGroup.rotation.x = -0.18;
+        r.legL.hip.rotation.x = 0.85; r.legL.knee.rotation.x = -1.1;
+        r.legR.hip.rotation.x = -0.35; r.legR.knee.rotation.x = -0.5;
+        r.armL.shoulder.rotation.x = 1.1; r.armR.shoulder.rotation.x = 0.8;
+        return;
+      }
+
+      // Course athlétique dynamique (bras pliés, genoux hauts !)
+      const s = Math.sin(t * 13);
+      const c = Math.cos(t * 13);
+      r.torsoGroup.rotation.x = -0.22;
+      r.torsoGroup.position.y = 1.03 + Math.abs(c) * 0.1;
+
+      r.legL.hip.rotation.x = s * 0.95;
+      r.legL.knee.rotation.x = s < 0 ? s * 1.1 : -0.15;
+      r.legR.hip.rotation.x = -s * 0.95;
+      r.legR.knee.rotation.x = -s < 0 ? -s * 1.1 : -0.15;
+
+      r.armL.shoulder.rotation.x = -s * 0.85;
+      r.armL.fore.rotation.x = 1.15;
+      r.armR.shoulder.rotation.x = s * 0.85;
+      r.armR.fore.rotation.x = 1.15;
+    }
+
+    // --- TEXTURE DES RAILS & VILLE ---
+    function makeTrackTexture() {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const x = c.getContext('2d');
+      x.fillStyle = '#334155'; x.fillRect(0, 0, 512, 512);
+      // 3 Voies avec traverses en bois + rails brillants
+      [85, 256, 427].forEach(cx => {
+        x.fillStyle = '#1e293b'; x.fillRect(cx - 64, 0, 128, 512);
+        for (let y = 0; y < 512; y += 32) {
+          x.fillStyle = '#78350f'; x.fillRect(cx - 52, y, 104, 10);
+        }
+        x.fillStyle = '#cbd5e1';
+        x.fillRect(cx - 38, 0, 7, 512);
+        x.fillRect(cx + 31, 0, 7, 512);
+      });
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 14);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeBuildingTex() {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+      const x = c.getContext('2d');
+      x.fillStyle = '#3b82f6'; x.fillRect(0, 0, 256, 512);
+      x.fillStyle = '#1e3a8a'; x.fillRect(0, 256, 256, 256);
+      for (let r = 20; r < 490; r += 36) {
+        for (let col = 16; col < 230; col += 36) {
+          x.fillStyle = Math.random() > 0.35 ? '#fef08a' : '#0f172a';
+          x.fillRect(col, r, 22, 24);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // --- MONDE 3D ---
+    let scene, camera, renderer, trackTex, playerRunner, chaserRunner, playerShadow;
+    let obstacles = [], coins = [], powerups = [], scenery = [], trainGeo;
+
+    function initWorld(activeRole) {
+      if (renderer) document.body.removeChild(renderer.domElement);
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x38bdf8);
+      scene.fog = new THREE.Fog(0x7dd3fc, 45, 130);
+
+      camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 200);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      document.body.appendChild(renderer.domElement);
+
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.1));
+      const sun = new THREE.DirectionalLight(0xfffbeb, 1.4);
+      sun.position.set(16, 30, 12);
+      sun.castShadow = true;
+      scene.add(sun);
+
+      // Piste à 3 voies infinie
+      trackTex = makeTrackTexture();
+      const track = new THREE.Mesh(
+        new THREE.PlaneGeometry(11.6, 220),
+        new THREE.MeshStandardMaterial({ map: trackTex, roughness: 0.75 })
+      );
+      track.rotation.x = -Math.PI / 2;
+      track.position.z = -90;
+      track.receiveShadow = true;
+      scene.add(track);
+
+      // Quais & Murs colorés des 2 côtés
+      const platMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8 });
+      const wallMat = new THREE.MeshStandardMaterial({ map: makeBuildingTex() });
+      [-7.5, 7.5].forEach(px => {
+        const plat = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.9, 220), platMat);
+        plat.position.set(px, 0.45, -90);
+        plat.receiveShadow = true;
+        scene.add(plat);
+      });
+
+      scenery = [];
+      for (let z = 10; z > -160; z -= 14) {
+        [-12, 12].forEach(bx => {
+          const h = 10 + Math.random() * 14;
+          const b = new THREE.Mesh(new THREE.BoxGeometry(7, h, 10), wallMat);
+          b.position.set(bx, h / 2, z);
+          scene.add(b);
+          scenery.push(b);
+        });
+      }
+
+      // Ombre sous les pieds du joueur (rétrécit quand on saute haut !)
+      playerShadow = new THREE.Mesh(
+        new THREE.CircleGeometry(0.65, 16),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 })
+      );
+      playerShadow.rotation.x = -Math.PI / 2;
+      playerShadow.position.y = 0.03;
+      scene.add(playerShadow);
+
+      // Coureur du Joueur
+      playerRunner = createAthleticRunner(G.char, activeRole === 'police');
+      scene.add(playerRunner.root);
+
+      // Poursuivant ou Fugitif selon le rôle !
+      if (activeRole === 'fugitif') {
+        // Le policier court DERRIÈRE le joueur
+        chaserRunner = createAthleticRunner(CHARS[6], true);
+        chaserRunner.root.position.set(0, 0, 7.5);
+      } else {
+        // Le fugitif court DEVANT le policier joueur !
+        chaserRunner = createAthleticRunner(CHARS[0], false);
+        chaserRunner.root.position.set(0, 0, -24);
+      }
+      scene.add(chaserRunner.root);
+
+      obstacles = []; coins = []; powerups = [];
+      for (let z = -35; z > -165; z -= 22) spawnWave(z);
+    }
+
+    function createTrainMesh(withRamp) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(2.55, 2.5, 11),
+        new THREE.MeshStandardMaterial({ color: Math.random() > 0.5 ? 0xef4444 : 0x2563eb, roughness: 0.4 })
+      );
+      body.position.y = 1.35; body.castShadow = true;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 11.05), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+      stripe.position.y = 1.4;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 0.1), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+      win.position.set(0, 1.85, 5.52);
+      const hl1 = new THREE.Mesh(new THREE.SphereGeometry(0.18), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      hl1.position.set(-0.75, 0.7, 5.55);
+      const hl2 = hl1.clone(); hl2.position.x = 0.75;
+      g.add(body, stripe, win, hl1, hl2);
+
+      if (withRamp) {
+        const ramp = new THREE.Mesh(
+          new THREE.BoxGeometry(2.4, 0.2, 4.6),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b })
+        );
+        ramp.rotation.x = -0.58;
+        ramp.position.set(0, 1.25, 7.2);
+        g.add(ramp);
+      }
+      return g;
+    }
+
+    function spawnWave(zPos) {
+      const lane = Math.floor(Math.random() * 3);
+      const roll = Math.random();
+
+      if (roll < 0.36) {
+        // Barrière basse (à sauter !)
+        const g = new THREE.Group();
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.65, 0.25), new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+        bar.position.y = 0.65; bar.castShadow = true;
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.52, 0.22, 0.28), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        stripe.position.y = 0.65;
+        const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.9, 0.25), new THREE.MeshStandardMaterial({ color: 0xcbd5e1 }));
+        l1.position.set(-1.1, 0.45, 0);
+        const l2 = l1.clone(); l2.position.x = 1.1;
+        g.add(bar, stripe, l1, l2);
+        g.position.set(LANE_X[lane], 0, zPos);
+        scene.add(g);
+        obstacles.push({ mesh: g, lane, type: 'low', len: 0.7, speed: 0 });
+
+        // Arc de pièces au-dessus de la barrière !
+        for (let i = -2; i <= 2; i++) spawnCoin(lane, zPos + i * 1.4, 1.75 - Math.abs(i) * 0.25);
+
+      } else if (roll < 0.62) {
+        // Panneau haut (à passer en roulade dessous !)
+        const g = new THREE.Group();
+        const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1, 0.25), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+        board.position.y = 1.75; board.castShadow = true;
+        const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.2, 0.15), new THREE.MeshStandardMaterial({ color: 0x475569 }));
+        p1.position.set(-1.2, 1.1, 0);
+        const p2 = p1.clone(); p2.position.x = 1.2;
+        g.add(board, p1, p2);
+        g.position.set(LANE_X[lane], 0, zPos);
+        scene.add(g);
+        obstacles.push({ mesh: g, lane, type: 'high', len: 0.7, speed: 0 });
+        for (let i = 0; i < 4; i++) spawnCoin(lane, zPos - i * 1.8, 0.55);
+
+      } else {
+        // Train / Bus (avec rampe pour courir sur le toit OU roulant vers toi !)
+        const hasRamp = Math.random() > 0.45;
+        const moving = !hasRamp && Math.random() > 0.45;
+        const m = createTrainMesh(hasRamp);
+        m.position.set(LANE_X[lane], 0, zPos);
+        scene.add(m);
+        obstacles.push({ mesh: m, lane, type: hasRamp ? 'rampTrain' : 'train', len: 11, speed: moving ? 0.18 : 0 });
+        if (hasRamp) {
+          for (let i = 0; i < 5; i++) spawnCoin(lane, zPos + 3 - i * 1.9, 3.15);
+        } else {
+          const otherLane = (lane + 1) % 3;
+          for (let i = 0; i < 5; i++) spawnCoin(otherLane, zPos + 4 - i * 2, 0.65);
+        }
+      }
+
+      // Bonus aléatoire (Aimant ou Super Baskets ou Boost Police)
+      if (Math.random() < 0.24) {
+        const pLane = (lane + 2) % 3;
+        const kind = Math.random() > 0.5 ? 'magnet' : 'sneakers';
+        const pm = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.48),
+          new THREE.MeshBasicMaterial({ color: kind === 'magnet' ? 0xef4444 : 0x22c55e })
+        );
+        pm.position.set(LANE_X[pLane], 0.9, zPos - 8);
+        scene.add(pm);
+        powerups.push({ mesh: pm, lane: pLane, kind });
+      }
+    }
+
+    function spawnCoin(lane, z, y) {
+      const m = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.36, 0.36, 0.1, 14),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2, emissive: 0x713f12 })
+      );
+      m.rotation.z = Math.PI / 2;
+      m.position.set(LANE_X[lane], y, z);
+      scene.add(m);
+      coins.push({ mesh: m, lane });
+    }
+
+    function getGroundHeightAt(lane, zPlayer) {
+      for (const o of obstacles) {
+        if ((o.type === 'train' || o.type === 'rampTrain') && o.lane === lane) {
+          const dz = zPlayer - o.mesh.position.z;
+          if (Math.abs(dz) < o.len / 2 + 0.3 && G.y >= 2.15) return 2.6;
+          if (o.type === 'rampTrain' && dz > o.len / 2 && dz < o.len / 2 + 4.4) {
+            // Montée progressive sur la rampe !
+            const prog = 1 - (dz - o.len / 2) / 4.4;
+            return Math.max(0, prog * 2.6);
+          }
+        }
+      }
+      return 0;
+    }
+
+    // --- MULTIJOUEUR PEERJS ---
+    let peer = null, isHost = false, hostConn = null, guestConns = [], remoteRunner = null;
+    function setNetStatus(t) { document.getElementById('netStatus').innerText = "Statut : " + t; }
+    function hostRoom() {
+      const code = "MK" + Math.floor(1000 + Math.random() * 9000);
+      document.getElementById('myCode').innerText = "Code : " + code;
+      setNetStatus("Connexion...");
+      if (peer) peer.destroy();
+      isHost = true; guestConns = [];
+      peer = new Peer("mksub-" + code);
+      peer.on('open', () => setNetStatus("Salle prête ! Code : " + code));
+      peer.on('connection', c => {
+        guestConns.push(c); setNetStatus("Ami connecté !");
+        c.on('data', d => syncMulti(d));
+      });
+    }
+    function joinRoom() {
+      const code = document.getElementById('joinCode').value.trim().toUpperCase();
+      if (!code) return alert("Entre le code !");
+      setNetStatus("Connexion...");
+      if (peer) peer.destroy();
+      isHost = false;
+      peer = new Peer();
+      peer.on('open', () => {
+        hostConn = peer.connect("mksub-" + code);
+        hostConn.on('open', () => setNetStatus("Connecté à " + code + " !"));
+        hostConn.on('data', d => syncMulti(d));
+      });
+    }
+    function syncMulti(d) {
+      if (!scene || typeof d.x !== 'number') return;
+      if (!remoteRunner) {
+        remoteRunner = createAthleticRunner(CHARS[1], d.role === 'police');
+        scene.add(remoteRunner.root);
+      }
+      remoteRunner.root.position.set(d.x, d.y, -4.5);
+    }
+
+    // --- BOUCLE DE JEU ---
+    let runTime = 0, netTick = 0;
+    function activeRole() {
+      if (G.mode === 'histoire' && CHAPTERS[G.chap].forceRole) return CHAPTERS[G.chap].forceRole;
+      return G.role;
+    }
+
+    function startGame() {
+      initAudio();
+      document.getElementById('menu').style.display = 'none';
+      document.getElementById('gameOver').style.display = 'none';
+      document.getElementById('hud').style.display = 'block';
+      setTimeout(() => { document.getElementById('swipeHint').style.display = 'none'; }, 4500);
+
+      const role = activeRole();
+      G.running = true; G.lane = 1; G.targetX = 0; G.y = 0; G.vy = 0; G.onGround = true;
+      G.rollTimer = 0; G.stumbleTimer = 0; G.speed = 0.42; G.dist = 0; G.coins = 0; G.arrests = 0;
+      G.dangerTimer = 0; G.fugitiveGap = 24; G.magnetTimer = 0; G.sneakerTimer = 0;
+
+      document.getElementById('hudRole').innerText = `${G.char.name} • ${role === 'police' ? '🚓 POLICIER' : '🔥 FUGITIF'}`;
+      document.getElementById('hudAlert').style.display = 'none';
+
+      if (G.mode === 'histoire') {
+        const sb = document.getElementById('storyBanner');
+        sb.innerText = CHAPTERS[G.chap].intro;
+        sb.style.display = 'block';
+        setTimeout(() => { if (G.running) sb.style.display = 'none'; }, 6000);
+      }
+
+      initWorld(role);
+      loop();
+    }
+
+    function stopGame() {
+      G.running = false;
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('gameOver').style.display = 'none';
+      document.getElementById('menu').style.display = 'flex';
+    }
+    function restartGame() { startGame(); }
+
+    function endRun(title, text) {
+      G.running = false;
+      document.getElementById('overTitle').innerText = title;
+      document.getElementById('overText').innerText = text;
+      document.getElementById('gameOver').style.display = 'flex';
+    }
+
+    function loop() {
+      if (!G.running) return;
+      requestAnimationFrame(loop);
+
+      const role = activeRole();
+      runTime += 0.016;
+      // Accélération progressive style Subway Surfers !
+      G.speed = Math.min(0.82, G.speed + 0.00012);
+      G.dist += G.speed * 0.65;
+
+      // Défilement du sol & décors
+      trackTex.offset.y -= G.speed * 0.063;
+      scenery.forEach(b => {
+        b.position.z += G.speed;
+        if (b.position.z > 20) b.position.z -= 168;
+      });
+
+      // Déplacement fluide entre les 3 voies + inclinaison du corps
+      const dxLane = G.targetX - playerRunner.root.position.x;
+      playerRunner.root.position.x += dxLane * 0.25;
+      playerRunner.root.rotation.z = -dxLane * 0.14;
+
+      // Physique Saut & Toit des trains
+      const groundH = getGroundHeightAt(G.lane, 0);
+      if (!G.onGround || G.y > groundH) {
+        G.y += G.vy;
+        G.vy -= 0.022;
+        if (G.y <= groundH) {
+          G.y = groundH; G.vy = 0; G.onGround = true;
+        }
+      } else {
+        G.y = groundH;
+      }
+      playerRunner.root.position.y = G.y;
+
+      // Ombre au sol
+      playerShadow.position.x = playerRunner.root.position.x;
+      playerShadow.position.y = groundH + 0.03;
+      const shScale = Math.max(0.35, 1 - (G.y - groundH) * 0.18);
+      playerShadow.scale.set(shScale, shScale, 1);
+
+      if (G.rollTimer > 0) G.rollTimer--;
+      if (G.magnetTimer > 0) G.magnetTimer--;
+      if (G.sneakerTimer > 0) G.sneakerTimer--;
+      if (G.comboTick > 0) G.comboTick--; else G.comboCoins = 0;
+
+      const animMode = G.rollTimer > 0 ? 'roll' : (!G.onGround ? 'jump' : 'run');
+      animateRunner(playerRunner, runTime * (G.speed * 2.2), animMode);
+
+      // Animation Poursuivant (Fugitif) ou Fuyard devant toi (Policier)
+      if (role === 'fugitif') {
+        if (G.dangerTimer > 0) G.dangerTimer--;
+        document.getElementById('hudAlert').style.display = G.dangerTimer > 0 ? 'block' : 'none';
+        const targetZ = G.dangerTimer > 0 ? 2.1 : 8.5;
+        chaserRunner.root.position.z += (targetZ - chaserRunner.root.position.z) * 0.08;
+        chaserRunner.root.position.x += (playerRunner.root.position.x - chaserRunner.root.position.x) * 0.12;
+        animateRunner(chaserRunner, runTime * 1.1, 'run');
+        if (chaserRunner.siren) chaserRunner.siren.material.color.setHex(Math.floor(Date.now()/140)%2 ? 0xef4444 : 0x3b82f6);
+
+        document.getElementById('chaseBarLabel').innerText = G.dangerTimer > 0 ? "DANGER : Policier juste derrière !" : "Distance de sécurité : OK";
+        document.getElementById('chaseFill').style.width = G.dangerTimer > 0 ? "88%" : "22%";
+        document.getElementById('chaseFill').style.background = G.dangerTimer > 0 ? "#ef4444" : "#22c55e";
+      } else {
+        // Mode POLICIER : Tu poursuis le fugitif devant toi !
+        // En évitant les obstacles tu gagnes du terrain petit à petit !
+        G.fugitiveGap = Math.max(1.0, G.fugitiveGap - 0.045);
+        chaserRunner.root.position.z = -G.fugitiveGap;
+        const fLaneX = LANE_X[Math.floor((Math.sin(runTime * 0.8) + 1) * 1.49)];
+        chaserRunner.root.position.x += (fLaneX - chaserRunner.root.position.x) * 0.05;
+        animateRunner(chaserRunner, runTime * 1.2, 'run');
+
+        const pct = Math.min(100, Math.max(5, 100 - (G.fugitiveGap / 26) * 100));
+        document.getElementById('chaseBarLabel').innerText = `Rapprochement du fugitif : ${Math.round(G.fugitiveGap)} m`;
+        document.getElementById('chaseFill').style.width = pct + "%";
+        document.getElementById('chaseFill').style.background = "#38bdf8";
+
+        if (G.fugitiveGap <= 1.3) {
+          G.arrests++;
+          G.fugitiveGap = 24;
+          playWhistleOrCrash(true);
+          if (G.mode === 'histoire' && CHAPTERS[G.chap].goalArrests && G.arrests >= CHAPTERS[G.chap].goalArrests) {
+            advanceStory(); return;
+          }
+        }
+      }
+
+      // Obstacles & Collisions précises
+      let farthestZ = 0;
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const o = obstacles[i];
+        o.mesh.position.z += G.speed + o.speed;
+        if (o.mesh.position.z < farthestZ) farthestZ = o.mesh.position.z;
+
+        // Collision avec le joueur (z = 0)
+        if (o.lane === G.lane) {
+          const dz = o.mesh.position.z;
+          const hitZ = Math.abs(dz) < o.len / 2 + 0.35;
+          if (hitZ) {
+            let crashed = false;
+            if (o.type === 'low' && G.y < 0.85) crashed = true;
+            if (o.type === 'high' && G.rollTimer <= 0 && G.y < 1.3) crashed = true;
+            if ((o.type === 'train' || o.type === 'rampTrain') && G.y < 2.1) {
+              // Sur une rampe on monte sans collision !
+              const isOnRamp = (o.type === 'rampTrain' && dz > o.len / 2 - 0.5);
+              if (!isOnRamp) crashed = true;
+            }
+            if (crashed) {
+              scene.remove(o.mesh);
+              obstacles.splice(i, 1);
+              playWhistleOrCrash(false);
+              if (role === 'fugitif') {
+                if (G.dangerTimer > 0) {
+                  endRun("ATTRAPÉ PAR LA POLICE !", `Distance : ${Math.round(G.dist)}m • Pièces : ${G.coins}`);
+                  return;
+                } else {
+                  G.dangerTimer = 260; // Le policier te colle pendant ~4.5 sec !
+                  G.speed = Math.max(0.38, G.speed - 0.08);
+                }
+              } else {
+                // Policier qui heurte un obstacle -> le fugitif reprend de l'avance
+                G.fugitiveGap = Math.min(28, G.fugitiveGap + 8);
+              }
+              continue;
+            }
+          }
+        }
+        if (o.mesh.position.z > 16) { scene.remove(o.mesh); obstacles.splice(i, 1); }
+      }
+      if (farthestZ > -145) spawnWave(farthestZ - 22);
+
+      // Pièces d'or (avec effet Aimant !)
+      for (let i = coins.length - 1; i >= 0; i--) {
+        const c = coins[i];
+        c.mesh.position.z += G.speed;
+        c.mesh.rotation.y += 0.08;
+
+        if (G.magnetTimer > 0 && c.mesh.position.distanceTo(playerRunner.root.position) < 9) {
+          c.mesh.position.lerp(new THREE.Vector3(playerRunner.root.position.x, G.y + 0.9, 0), 0.25);
+        }
+        if (c.mesh.position.distanceTo(new THREE.Vector3(playerRunner.root.position.x, G.y + 0.8, 0)) < 1.35) {
+          G.coins++; G.comboCoins++; G.comboTick = 45;
+          playCoinSound();
+          scene.remove(c.mesh); coins.splice(i, 1);
+          continue;
+        }
+        if (c.mesh.position.z > 12) { scene.remove(c.mesh); coins.splice(i, 1); }
+      }
+
+      // Bonus (Aimant / Super Baskets)
+      for (let i = powerups.length - 1; i >= 0; i--) {
+        const p = powerups[i];
+        p.mesh.position.z += G.speed;
+        p.mesh.rotation.y += 0.07;
+        if (p.mesh.position.distanceTo(new THREE.Vector3(playerRunner.root.position.x, G.y + 0.8, 0)) < 1.45) {
+          if (p.kind === 'magnet') G.magnetTimer = 420;
+          else G.sneakerTimer = 420;
+          playWhistleOrCrash(true);
+          scene.remove(p.mesh); powerups.splice(i, 1);
+          continue;
+        }
+        if (p.mesh.position.z > 12) { scene.remove(p.mesh); powerups.splice(i, 1); }
+      }
+
+      // Vérif progression Mode Histoire
+      if (G.mode === 'histoire') {
+        const ch = CHAPTERS[G.chap];
+        if (!ch.goalArrests && G.dist >= ch.goalDist && G.coins >= ch.goalCoins) {
+          advanceStory(); return;
+        }
+      }
+
+      // Multijoueur
+      if (G.mode === 'multi' && ++netTick % 3 === 0) {
+        const data = { x: playerRunner.root.position.x, y: G.y, role };
+        if (isHost) guestConns.forEach(c => { if (c.open) c.send(data); });
+        else if (hostConn && hostConn.open) hostConn.send(data);
+      }
+
+      // Caméra dynamique Subway Surfers derrière le coureur
+      camera.position.lerp(new THREE.Vector3(playerRunner.root.position.x * 0.65, G.y + 3.6, 6.2), 0.14);
+      camera.lookAt(playerRunner.root.position.x * 0.5, G.y + 1.5, -10);
+
+      // HUD
+      document.getElementById('hudCoins').innerText = `🪙 ${G.coins}`;
+      document.getElementById('hudDist').innerText = role === 'police' ? `🚓 ${G.arrests} arrêt(s)` : `${Math.round(G.dist)} m`;
+      const bEl = document.getElementById('hudBonus');
+      if (G.magnetTimer > 0) { bEl.style.display = 'block'; bEl.innerText = '🧲 AIMANT'; }
+      else if (G.sneakerTimer > 0) { bEl.style.display = 'block'; bEl.innerText = '👟 SUPER SAUT'; }
+      else bEl.style.display = 'none';
+
+      renderer.render(scene, camera);
+    }
+
+    function advanceStory() {
+      const ch = CHAPTERS[G.chap];
+      if (G.chap < CHAPTERS.length - 1) {
+        G.chap++;
+        localStorage.setItem('mk_chap', String(G.chap));
+        refreshStoryUI();
+        endRun(`CHAPITRE ${ch.n} RÉUSSI !`, `Tu as débloqué le Chapitre ${CHAPTERS[G.chap].n} : ${CHAPTERS[G.chap].title}`);
+      } else {
+        localStorage.setItem('mk_balor', '1');
+        CHARS.find(c => c.id === 'balor').unlocked = true;
+        drawChars();
+        endRun("TU AS RETROUVÉ BALOR !", "Félicitations ! Balor est maintenant débloqué et jouable dans tous les modes !");
+      }
+    }
+
+    Object.assign(window, { setMode, setRole, hostRoom, joinRoom, startGame, stopGame, restartGame, toggleSound });
+  </script>
+</body>
+</html>
