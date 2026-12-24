@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MK: CITY CHASE 3D</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #090d16; color: #fff; font-family: 'Segoe UI', system-ui, Arial, sans-serif; touch-action: none; }
+    canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+
+    /* MENU */
+    #menu {
+      position: fixed; inset: 0; background: linear-gradient(165deg, #1e3a8a 0%, #0f172a 55%, #020617 100%);
+      display: flex; flex-direction: column; justify-content: space-between; padding: 12px; z-index: 30; overflow-y: auto; touch-action: pan-y;
+    }
+    .title { text-align: center; font-size: 25px; font-weight: 900; color: #facc15; text-shadow: 0 3px 0 #b45309, 0 0 18px #f59e0b88; }
+    .sub { text-align: center; font-size: 11px; color: #cbd5e1; margin-top: 2px; font-weight: 700; }
+    .record-bar { text-align: center; font-size: 12px; color: #4ade80; font-weight: 800; margin-top: 4px; }
+
+    .card { background: rgba(15, 23, 42, 0.8); border: 2px solid rgba(255,255,255,0.14); border-radius: 13px; padding: 9px; margin-top: 7px; }
+    .card h3 { font-size: 11px; color: #38bdf8; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn {
+      flex: 1; min-width: 92px; padding: 8px 6px; border-radius: 9px; border: 2px solid #334155;
+      background: #1e293b; color: #f1f5f9; font-size: 11px; font-weight: 800; text-align: center; cursor: pointer;
+    }
+    .btn.active { border-color: #facc15; background: #0369a1; color: #fff; box-shadow: 0 0 10px #38bdf866; }
+    .btn.fugitif.active { border-color: #fb923c; background: #c2410c; }
+    .btn.police.active { border-color: #60a5fa; background: #1d4ed8; }
+    .btn.locked { opacity: 0.45; }
+
+    .multi-box { display: none; margin-top: 8px; font-size: 12px; background: rgba(0,0,0,0.4); padding: 8px; border-radius: 8px; }
+    .multi-box input {
+      width: 105px; padding: 6px; border-radius: 6px; border: 1px solid #475569;
+      background: #020617; color: #facc15; font-weight: bold; text-align: center; text-transform: uppercase;
+    }
+    .mini-btn { padding: 6px 10px; border: none; border-radius: 6px; background: #0284c7; color: #fff; font-weight: bold; cursor: pointer; }
+
+    .go-btn {
+      margin-top: 9px; width: 100%; padding: 14px; border: none; border-radius: 13px;
+      background: linear-gradient(90deg, #22c55e, #16a34a); border-bottom: 4px solid #14532d;
+      color: #fff; font-size: 16px; font-weight: 900; cursor: pointer;
+    }
+
+    /* HUD */
+    #hud { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 20; }
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; padding: 10px; gap: 6px; }
+    .hud-left { display: flex; flex-direction: column; gap: 4px; }
+    .hud-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+    .pill { background: rgba(15, 23, 42, 0.85); border: 2px solid #475569; padding: 4px 9px; border-radius: 18px; font-size: 12px; font-weight: 900; }
+    .pill.gold { border-color: #facc15; color: #fde047; }
+    .pill.blue { border-color: #38bdf8; color: #7dd3fc; }
+    .pill.danger { border-color: #ef4444; background: rgba(153, 27, 27, 0.92); animation: pulse 0.35s infinite alternate; }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+    .hud-btn { pointer-events: auto; background: #1e293b; border: 2px solid #64748b; color: #fff; padding: 4px 9px; border-radius: 18px; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .hud-btn.red { background: #dc2626; border-color: #fca5a5; }
+
+    #storyBanner {
+      position: fixed; top: 68px; left: 50%; transform: translateX(-50%); width: min(92vw, 480px);
+      background: rgba(15, 23, 42, 0.92); border: 2px solid #facc15; border-radius: 12px;
+      padding: 8px 12px; font-size: 12px; font-weight: 700; text-align: center; color: #fef08a; display: none;
+    }
+
+    #chaseBarBox {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); width: min(64vw, 290px);
+      background: rgba(2, 6, 23, 0.85); border: 2px solid #475569; border-radius: 12px; padding: 5px 10px; text-align: center;
+    }
+    #chaseBarLabel { font-size: 11px; font-weight: 900; margin-bottom: 4px; color: #e2e8f0; }
+    .bar-bg { width: 100%; height: 8px; background: #1e293b; border-radius: 6px; overflow: hidden; }
+    #chaseFill { height: 100%; width: 30%; background: #22c55e; transition: width 0.1s; }
+
+    .quick-btns { position: fixed; bottom: 14px; right: 12px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+    .qbtn {
+      width: 54px; height: 54px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45);
+      background: rgba(15,23,42,0.72); color: #fff; font-weight: 900; font-size: 10px;
+      display: flex; align-items: center; justify-content: center; text-align: center;
+    }
+    .shield-btn {
+      position: fixed; bottom: 14px; left: 12px; pointer-events: auto;
+      width: 62px; height: 62px; border-radius: 50%; border: 2px solid #38bdf8;
+      background: rgba(3, 105, 161, 0.8); color: #fff; font-weight: 900; font-size: 10px;
+      display: flex; align-items: center; justify-content: center; text-align: center;
+    }
+
+    #gameOver {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.9); z-index: 35;
+      display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center;
+    }
+    #gameOver h2 { font-size: 28px; font-weight: 900; color: #facc15; margin-bottom: 10px; }
+    #gameOver p { font-size: 14px; color: #cbd5e1; margin-bottom: 18px; line-height: 1.5; }
+    .over-btns { display: flex; gap: 12px; width: min(320px, 90vw); }
+  </style>
+</head>
+<body>
+
+  <!-- MENU -->
+  <div id="menu">
+    <div>
+      <div class="title">MK: CITY CHASE 3D</div>
+      <div class="sub">Poursuite Subway & GTA • Policier ou Fugitif • Histoire Balor</div>
+      <div class="record-bar" id="recordBar">🏆 Record : 0 m • 🪙 Banque : 0</div>
+
+      <div class="card">
+        <h3>1. Mode de Jeu</h3>
+        <div class="grid">
+          <div class="btn active" onclick="setMode('libre', this)">🏃 Mode Normal</div>
+          <div class="btn" onclick="setMode('histoire', this)">📖 Histoire (Balor)</div>
+          <div class="btn" onclick="setMode('multi', this)">🌐 Multijoueur</div>
+        </div>
+        <div id="storyPanel" style="display:none; margin-top:7px; font-size:12px; color:#fde047;">
+          Chapitre <span id="stNum">1</span>/5 : <b id="stTitle"></b>
+          <div id="stDesc" style="color:#cbd5e1; font-size:11px; margin-top:2px;"></div>
+        </div>
+        <div id="multiPanel" class="multi-box">
+          <div style="margin-bottom:6px;">
+            <button class="mini-btn" onclick="hostRoom()">Créer une salle</button>
+            <span id="myCode" style="margin-left:8px; color:#4ade80; font-weight:bold;"></span>
+          </div>
+          <div>
+            Rejoindre : <input id="joinCode" placeholder="CODE" maxlength="8" />
+            <button class="mini-btn" onclick="joinRoom()">Rejoindre</button>
+          </div>
+          <div id="netStatus" style="margin-top:5px; font-size:11px; color:#94a3b8;">Statut : Hors ligne</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>2. Choisis ton Rôle</h3>
+        <div class="grid">
+          <div class="btn fugitif active" onclick="setRole('fugitif', this)">🔥 FUGITIF (Tu fuis)</div>
+          <div class="btn police" onclick="setRole('police', this)">🚓 POLICIER (Tu arrêtes le fuyard)</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>3. Ville de départ (change aussi en courant !)</h3>
+        <div class="grid">
+          <div class="btn active" onclick="setCity(0, this)">🚇 Métro</div>
+          <div class="btn" onclick="setCity(1, this)">🌴 Avenue GTA</div>
+          <div class="btn" onclick="setCity(2, this)">⚓ Port & Chantier</div>
+          <div class="btn" onclick="setCity(3, this)">🌃 Nuit Néon</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>4. Personnages (Foot • Musique • Ciné • MK & Balor)</h3>
+        <div class="grid" id="charGrid"></div>
+      </div>
+    </div>
+
+    <button class="go-btn" onclick="startGame()">LANCER LA POURSUITE 3D !</button>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="hud-left">
+        <div class="hud-row">
+          <div class="pill gold" id="hudCoins">🪙 0</div>
+          <div class="pill blue" id="hudDist">0 m</div>
+          <div class="pill" id="hudCity">🚇 Métro</div>
+        </div>
+        <div class="hud-row">
+          <div class="pill" id="hudRole">MK • FUGITIF</div>
+          <div class="pill" id="hudBonus" style="display:none; border-color:#22c55e; color:#4ade80;"></div>
+          <div class="pill danger" id="hudAlert" style="display:none;">⚠️ POLICE JUSTE DERRIÈRE !</div>
+        </div>
+      </div>
+      <div class="hud-row">
+        <button class="hud-btn" id="btnMusic" onclick="toggleMusic()">🎵</button>
+        <button class="hud-btn" id="btnSound" onclick="toggleSound()">🔊</button>
+        <button class="hud-btn red" onclick="stopGame()">Menu</button>
+      </div>
+    </div>
+
+    <div id="storyBanner"></div>
+
+    <div class="shield-btn" id="btnShield">🛡️<br>HOVER<br><span id="shieldCount">3</span></div>
+
+    <div id="chaseBarBox">
+      <div id="chaseBarLabel">Distance</div>
+      <div class="bar-bg"><div id="chaseFill"></div></div>
+    </div>
+
+    <div class="quick-btns">
+      <div class="qbtn" id="btnJump">SAUT ▲</div>
+      <div class="qbtn" id="btnRoll">ROULE ▼</div>
+    </div>
+  </div>
+
+  <!-- FIN -->
+  <div id="gameOver">
+    <h2 id="overTitle">FIN DE COURSE</h2>
+    <p id="overText"></p>
+    <div class="over-btns">
+      <button class="go-btn" style="margin:0; background:#0284c7; border-color:#075985;" onclick="stopGame()">MENU</button>
+      <button class="go-btn" style="margin:0;" onclick="restartGame()">REJOUER</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+  <script type="importmap">
+  { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+    // --- CONFIG VILLES & PERSONNAGES ---
+    const CITIES = [
+      { id: 'metro', name: '🚇 Métro', sky: 0x38bdf8, fog: 0x7dd3fc, road: '#334155', rail: true, wallCol: '#2563eb', accent: '#facc15', night: false },
+      { id: 'gta', name: '🌴 Avenue GTA', sky: 0xfb923c, fog: 0xfdba74, road: '#1f2937', rail: false, wallCol: '#e11d48', accent: '#38bdf8', night: false },
+      { id: 'port', name: '⚓ Port Chantier', sky: 0x64748b, fog: 0x94a3b8, road: '#292524', rail: false, wallCol: '#0f766e', accent: '#f97316', night: false },
+      { id: 'nuit', name: '🌃 Nuit Néon', sky: 0x030712, fog: 0x0f172a, road: '#111827', rail: false, wallCol: '#4c1d95', accent: '#22d3ee', night: true }
+    ];
+
+    const CHARS = [
+      { id: 'mk', name: 'MK (Héros)', tag: 'Sweat Orange', shirt: 0xf97316, pants: 0x1e293b, skin: 0x8d5524, hat: 0x0f172a, unlocked: true },
+      { id: 'cr07', name: 'CR-07 (Foot)', tag: 'Maillot #7', shirt: 0xdc2626, pants: 0xffffff, skin: 0xd2996c, hat: 0x111827, unlocked: true },
+      { id: 'leo10', name: 'Léo M-10 (Foot)', tag: 'Maillot #10', shirt: 0x38bdf8, pants: 0x0f172a, skin: 0xe0ac69, hat: 0x3f2a1d, unlocked: true },
+      { id: 'kylian', name: 'Kylian V-Max', tag: 'Maillot #9', shirt: 0x1d4ed8, pants: 0x111827, skin: 0x6f4323, hat: 0x09090b, unlocked: true },
+      { id: 'nova', name: 'DJ Nova (Musique)', tag: 'Veste Néon', shirt: 0xd946ef, pants: 0x18181b, skin: 0x7c4a26, hat: 0x22d3ee, unlocked: true },
+      { id: 'torque', name: 'Vin Torque (Ciné)', tag: 'Action Star', shirt: 0xe2e8f0, pants: 0x334155, skin: 0xd8a47f, hat: 0xd8a47f, unlocked: true },
+      { id: 'wick', name: 'Agent Wick-9', tag: 'Costume Noir', shirt: 0x111827, pants: 0x09090b, skin: 0xe0ac69, hat: 0x09090b, unlocked: true },
+      { id: 'tokyo', name: 'Tokyo-X (Série)', tag: 'Combi Rouge', shirt: 0xe11d48, pants: 0xbe123c, skin: 0xe5b890, hat: 0x1f2937, unlocked: true },
+      { id: 'balor', name: 'BALOR (Grand Frère)', tag: 'Roi Final', shirt: 0x09090b, pants: 0x0f172a, skin: 0x8d5524, hat: 0xfacc15, unlocked: false }
+    ];
+
+    const CHAPTERS = [
+      { n: 1, title: "Fuite du Métro", city: 0, goalCoins: 30, goalDist: 260,
+        intro: "MK : « Balor a disparu ! Fuis la gare et ramasse 30 pièces sur 260m ! »" },
+      { n: 2, title: "Course sur l'Avenue GTA", city: 1, goalCoins: 45, goalDist: 400,
+        intro: "DJ Nova : « Passe entre les taxis sur le boulevard MK ! Objectif : 400m ! »" },
+      { n: 3, title: "L'Infiltration (Policier)", city: 2, forceRole: 'police', goalArrests: 1,
+        intro: "MK (Policier) : « J'enfile l'uniforme au port ! Je dois rattraper et arrêter le suspect ! »" },
+      { n: 4, title: "L'Alerte Nocturne", city: 3, goalCoins: 65, goalDist: 560,
+        intro: "MK : « L'hélico est au-dessus de moi ! Tiens 560m dans la nuit néon ! »" },
+      { n: 5, title: "MK retrouve BALOR !", city: 1, goalCoins: 80, goalDist: 720,
+        intro: "BALOR : « Petit frère ! Fonce sur 720m sans accident et je te rejoins ! »" }
+    ];
+
+    const LANE_X = [-3.2, 0, 3.2];
+    const RUNNER_SCALE = 0.72; // Taille réaliste face aux trains et voitures !
+
+    const G = {
+      mode: 'libre', role: 'fugitif', char: CHARS[0], cityIdx: 0, activeCity: 0,
+      chap: Number(localStorage.getItem('mk_chap') || 0),
+      balorUnlocked: localStorage.getItem('mk_balor') === '1',
+      bestDist: Number(localStorage.getItem('mk_best') || 0),
+      bankCoins: Number(localStorage.getItem('mk_bank') || 0),
+      running: false, soundOn: true, musicOn: true,
+      lane: 1, prevLane: 1, targetX: 0,
+      y: 0, vy: 0, onGround: true, rollTimer: 0,
+      speed: 0.40, dist: 0, coins: 0,
+      dangerTimer: 0, fugitiveGap: 18,
+      magnetTimer: 0, sneakerTimer: 0, shieldTimer: 0, shieldsLeft: 3,
+      comboCoins: 0, comboTick: 0, shake: 0
+    };
+    if (G.balorUnlocked) CHARS.find(c => c.id === 'balor').unlocked = true;
+    if (G.chap >= CHAPTERS.length) G.chap = CHAPTERS.length - 1;
+
+    function updateRecordUI() {
+      document.getElementById('recordBar').innerText = `🏆 Record : ${Math.round(G.bestDist)} m • 🪙 Banque : ${G.bankCoins}`;
+    }
+    updateRecordUI();
+
+    function drawChars() {
+      const box = document.getElementById('charGrid');
+      box.innerHTML = '';
+      CHARS.forEach(c => {
+        const d = document.createElement('div');
+        d.className = 'btn ' + (G.char.id === c.id ? 'active ' : '') + (!c.unlocked ? 'locked' : '');
+        d.innerHTML = `${c.name}<br><span style="font-size:9px;color:#cbd5e1">${c.unlocked ? c.tag : '🔒 Finir Chap. 5'}</span>`;
+        d.onclick = () => {
+          if (!c.unlocked) return alert("Termine le Mode Histoire (Chapitre 5) pour débloquer Balor !");
+          G.char = c; drawChars();
+        };
+        box.appendChild(d);
+      });
+    }
+    drawChars();
+
+    function setMode(m, el) {
+      G.mode = m;
+      el.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+      document.getElementById('storyPanel').style.display = m === 'histoire' ? 'block' : 'none';
+      document.getElementById('multiPanel').style.display = m === 'multi' ? 'block' : 'none';
+      refreshStoryUI();
+    }
+    function refreshStoryUI() {
+      const ch = CHAPTERS[G.chap];
+      document.getElementById('stNum').innerText = ch.n;
+      document.getElementById('stTitle').innerText = ch.title;
+      document.getElementById('stDesc').innerText = ch.goalArrests
+        ? `Rôle : POLICIER — Rattrape et arrête le fuyard !`
+        : `Objectif : ${ch.goalDist}m et ${ch.goalCoins} pièces !`;
+    }
+    function setRole(r, el) {
+      G.role = r;
+      el.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+    }
+    function setCity(idx, el) {
+      G.cityIdx = idx;
+      el.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    // --- AUDIO & VRAIE MUSIQUE RYTHMEE (Web Audio API) ---
+    let audioCtx = null, musicTimer = null, beatStep = 0;
+    function initAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      } else if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function startMusicLoop() {
+      if (musicTimer) clearInterval(musicTimer);
+      const bassNotes = [65.4, 65.4, 77.8, 87.3, 98.0, 98.0, 87.3, 77.8]; // Bass Hip-Hop/Action
+      musicTimer = setInterval(() => {
+        if (!G.running || !G.musicOn || !audioCtx) return;
+        const now = audioCtx.currentTime;
+        const step = beatStep % 16;
+
+        // Kick (temps forts)
+        if (step === 0 || step === 3 || step === 6 || step === 8 || step === 10) {
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = 'sine';
+          o.frequency.setValueAtTime(135, now);
+          o.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+          g.gain.setValueAtTime(0.14, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          o.connect(g).connect(audioCtx.destination); o.start(now); o.stop(now + 0.13);
+        }
+        // Snare (claquement sur 4 et 12)
+        if (step === 4 || step === 12) {
+          const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.08, audioCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+          const src = audioCtx.createBufferSource(), g = audioCtx.createGain();
+          src.buffer = buf; g.gain.value = 0.09;
+          src.connect(g).connect(audioCtx.destination); src.start(now);
+        }
+        // Hi-hat + Basse
+        if (step % 2 === 0) {
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(bassNotes[(step / 2) % bassNotes.length], now);
+          g.gain.setValueAtTime(0.045, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          o.connect(g).connect(audioCtx.destination); o.start(now); o.stop(now + 0.17);
+        }
+        beatStep++;
+      }, 135);
+    }
+
+    function playSFX(type) {
+      if (!audioCtx || !G.soundOn) return;
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      if (type === 'coin') {
+        const f = 980 + Math.min(G.comboCoins, 10) * 55;
+        o.type = 'sine'; o.frequency.setValueAtTime(f, now); o.frequency.setValueAtTime(f * 1.33, now + 0.045);
+        g.gain.setValueAtTime(0.09, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        o.connect(g).connect(audioCtx.destination); o.start(now); o.stop(now + 0.16);
+      } else if (type === 'jump') {
+        o.type = 'triangle'; o.frequency.setValueAtTime(220, now); o.frequency.exponentialRampToValueAtTime(520, now + 0.15);
+        g.gain.setValueAtTime(0.11, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+        o.connect(g).connect(audioCtx.destination); o.start(now); o.stop(now + 0.18);
+      } else if (type === 'roll') {
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(250, now); o.frequency.exponentialRampToValueAtTime(85, now + 0.13);
+        g.gain.setValueAtTime(0.06, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        o.connect(g).connect(audioCtx.destination); o.start(now); o.stop(now + 0.15);
+      } else if (type === 'crash') {
+        o.type = 'square'; o.frequency.setValueAtTime(140, now); o.frequency.exponentialRampToValueAtTime(40, now + 0.28);
+        g.gain.setValueAtTime(0.16, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+        o.connect(g).connect(audioCtx.destination); o.start(now); o.stop(now + 0.31);
+      } else if (type === 'win') {
+        o.type = 'triangle'; o.frequency.setValueAtTime(523, now); o.frequency.setValueAtTime(659, now + 0.08); o.frequency.setValueAtTime(784, now + 0.16);
+        g.gain.setValueAtTime(0.12, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        o.connect(g).connect(audioCtx.destination); o.start(now); o.stop(now + 0.33);
+      }
+    }
+    function toggleSound() { G.soundOn = !G.soundOn; document.getElementById('btnSound').innerText = G.soundOn ? '🔊' : '🔇'; }
+    function toggleMusic() { G.musicOn = !G.musicOn; document.getElementById('btnMusic').innerText = G.musicOn ? '🎵' : '🔕'; }
+
+    // --- CONTROLES ---
+    let sx = 0, sy = 0, swiped = false;
+    window.addEventListener('touchstart', e => {
+      if (!G.running) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY; swiped = false;
+    }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      if (!G.running || swiped) return;
+      const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy;
+      if (Math.hypot(dx, dy) < 22) return;
+      swiped = true;
+      if (Math.abs(dx) > Math.abs(dy)) moveLane(dx > 0 ? 1 : -1);
+      else if (dy < 0) doJump();
+      else doRoll();
+    }, { passive: true });
+
+    document.getElementById('btnJump').addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); doJump(); }, { passive: false });
+    document.getElementById('btnRoll').addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); doRoll(); }, { passive: false });
+    document.getElementById('btnShield').addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); activateShield(); }, { passive: false });
+    document.getElementById('btnJump').onclick = doJump;
+    document.getElementById('btnRoll').onclick = doRoll;
+    document.getElementById('btnShield').onclick = activateShield;
+
+    window.addEventListener('keydown', e => {
+      if (!G.running) return;
+      if (e.key === 'ArrowLeft' || e.key === 'a') moveLane(-1);
+      if (e.key === 'ArrowRight' || e.key === 'd') moveLane(1);
+      if (e.key === 'ArrowUp' || e.key === 'w' || e.key === ' ') doJump();
+      if (e.key === 'ArrowDown' || e.key === 's') doRoll();
+      if (e.key === 'e' || e.key === 'Shift') activateShield();
+    });
+
+    function moveLane(dir) {
+      const next = Math.max(0, Math.min(2, G.lane + dir));
+      if (next !== G.lane) { G.prevLane = G.lane; G.lane = next; G.targetX = LANE_X[G.lane]; }
+    }
+    function doJump() {
+      if (!G.running) return;
+      const gh = getGroundHeightAt(G.lane, 0);
+      if (G.onGround || G.y <= gh + 0.12) {
+        // Saut normal = 1.44m (ne saute PAS au-dessus d'un train de 2.85m !)
+        // Super Baskets = 2.96m (permet de monter sur les trains !)
+        G.vy = G.sneakerTimer > 0 ? 0.365 : 0.255;
+        G.onGround = false; G.rollTimer = 0;
+        playSFX('jump');
+      }
+    }
+    function doRoll() {
+      if (!G.running) return;
+      G.rollTimer = 34;
+      if (!G.onGround) G.vy = Math.min(G.vy, -0.40);
+      playSFX('roll');
+    }
+    function activateShield() {
+      if (!G.running || G.shieldsLeft <= 0 || G.shieldTimer > 0) return;
+      G.shieldsLeft--;
+      G.shieldTimer = 420; // 7 secondes de protection Hoverboard
+      document.getElementById('shieldCount').innerText = G.shieldsLeft;
+      playSFX('win');
+    }
+
+    // --- PERSONNAGE ARTICULE ---
+    function createAthleticRunner(cfg, isPolice) {
+      const root = new THREE.Group();
+      root.scale.set(RUNNER_SCALE, RUNNER_SCALE, RUNNER_SCALE);
+      const torsoGroup = new THREE.Group();
+      torsoGroup.position.y = 1.05;
+      root.add(torsoGroup);
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skin, roughness: 0.6 });
+      const shirtMat = new THREE.MeshStandardMaterial({ color: isPolice ? 0x1d4ed8 : cfg.shirt, roughness: 0.5 });
+      const pantsMat = new THREE.MeshStandardMaterial({ color: isPolice ? 0x0f172a : cfg.pants, roughness: 0.65 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: isPolice ? 0x111827 : 0xfacc15, roughness: 0.4 });
+
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.66, 0.30), shirtMat);
+      chest.position.y = 0.32; chest.castShadow = true;
+      torsoGroup.add(chest);
+
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.46, 0.16), new THREE.MeshStandardMaterial({ color: isPolice ? 0xfacc15 : 0x0f172a }));
+      pack.position.set(0, 0.34, 0.21);
+      torsoGroup.add(pack);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.y = 0.84;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 14), skinMat); head.castShadow = true;
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.245, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: isPolice ? 0x1e3a8a : cfg.hat }));
+      cap.position.y = 0.03;
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.05, 0.19), new THREE.MeshStandardMaterial({ color: isPolice ? 0x0f172a : 0xfacc15 }));
+      visor.position.set(0, 0.07, -0.21);
+      headGroup.add(head, cap, visor);
+      torsoGroup.add(headGroup);
+
+      const makeArm = (s) => {
+        const sh = new THREE.Group(); sh.position.set(s * 0.36, 0.58, 0);
+        const up = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.23, 6, 8), shirtMat); up.position.y = -0.15; up.castShadow = true;
+        const fo = new THREE.Group(); fo.position.y = -0.31;
+        const lo = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.23, 6, 8), skinMat); lo.position.y = -0.14; lo.castShadow = true;
+        fo.add(lo); sh.add(up, fo); torsoGroup.add(sh);
+        return { sh, fo };
+      };
+      const armL = makeArm(-1), armR = makeArm(1);
+
+      const makeLeg = (s) => {
+        const hip = new THREE.Group(); hip.position.set(s * 0.15, 1.0, 0);
+        const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.31, 6, 8), pantsMat); th.position.y = -0.21; th.castShadow = true;
+        const kn = new THREE.Group(); kn.position.y = -0.44;
+        const sn = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.29, 6, 8), pantsMat); sn.position.y = -0.19; sn.castShadow = true;
+        const sh = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.13, 0.36), shoeMat); sh.position.set(0, -0.42, -0.07); sh.castShadow = true;
+        kn.add(sn, sh); hip.add(th, kn); root.add(hip);
+        return { hip, kn };
+      };
+      const legL = makeLeg(-1), legR = makeLeg(1);
+
+      let siren = null, board = null;
+      if (isPolice) {
+        siren = new THREE.Mesh(new THREE.SphereGeometry(0.12), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
+        siren.position.set(0, 1.25, 0);
+        torsoGroup.add(siren);
+      }
+      board = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.1, 1.7), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
+      board.position.y = 0.08; board.visible = false;
+      root.add(board);
+
+      return { root, torsoGroup, armL, armR, legL, legR, siren, board };
+    }
+
+    function animateRunner(r, t, mode) {
+      if (mode === 'roll') {
+        r.root.scale.set(RUNNER_SCALE, RUNNER_SCALE * 0.48, RUNNER_SCALE);
+        r.torsoGroup.rotation.x = -t * 14;
+        return;
+      }
+      r.root.scale.set(RUNNER_SCALE, RUNNER_SCALE, RUNNER_SCALE);
+      if (mode === 'jump') {
+        r.torsoGroup.rotation.x = -0.16;
+        r.legL.hip.rotation.x = 0.85; r.legL.kn.rotation.x = -1.1;
+        r.legR.hip.rotation.x = -0.35; r.legR.kn.rotation.x = -0.45;
+        r.armL.sh.rotation.x = 1.05; r.armR.sh.rotation.x = 0.75;
+        return;
+      }
+      const s = Math.sin(t * 13), c = Math.cos(t * 13);
+      r.torsoGroup.rotation.x = -0.22;
+      r.torsoGroup.position.y = 1.03 + Math.abs(c) * 0.09;
+      r.legL.hip.rotation.x = s * 0.95; r.legL.kn.rotation.x = s < 0 ? s * 1.1 : -0.15;
+      r.legR.hip.rotation.x = -s * 0.95; r.legR.kn.rotation.x = -s < 0 ? -s * 1.1 : -0.15;
+      r.armL.sh.rotation.x = -s * 0.85; r.armL.fo.rotation.x = 1.15;
+      r.armR.sh.rotation.x = s * 0.85; r.armR.fo.rotation.x = 1.15;
+    }
+
+    // --- TEXTURES DE VILLE ---
+    function makeSurfaceTex(city) {
+      const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+      const x = c.getContext('2d');
+      x.fillStyle = city.road; x.fillRect(0, 0, 512, 512);
+      if (city.rail) {
+        [85, 256, 427].forEach(cx => {
+          x.fillStyle = '#1e293b'; x.fillRect(cx - 64, 0, 128, 512);
+          for (let y = 0; y < 512; y += 32) { x.fillStyle = '#78350f'; x.fillRect(cx - 52, y, 104, 10); }
+          x.fillStyle = '#cbd5e1'; x.fillRect(cx - 38, 0, 7, 512); x.fillRect(cx + 31, 0, 7, 512);
+        });
+      } else {
+        // Route asphaltée 3 voies style GTA avec lignes jaunes/blanches
+        x.fillStyle = '#fbbf24'; x.fillRect(10, 0, 8, 512); x.fillRect(494, 0, 8, 512);
+        x.fillStyle = '#f8fafc';
+        for (let y = 0; y < 512; y += 64) { x.fillRect(168, y, 8, 36); x.fillRect(336, y, 8, 36); }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 14);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function makeBuildingTex(city) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 512;
+      const x = c.getContext('2d');
+      x.fillStyle = city.wallCol; x.fillRect(0, 0, 256, 512);
+      x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(0, 260, 256, 252);
+      for (let r = 18; r < 490; r += 36) {
+        for (let col = 16; col < 230; col += 36) {
+          x.fillStyle = (city.night ? Math.random() > 0.28 : Math.random() > 0.5) ? city.accent : '#0f172a';
+          x.fillRect(col, r, 22, 24);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // --- MONDE 3D ---
+    let scene, camera, renderer, trackMesh, trackTex, playerRunner, chaserRunner, playerShadow, heliSpot;
+    let obstacles = [], coins = [], powerups = [], scenery = [];
+
+    function applyCityTheme(idx) {
+      G.activeCity = idx % CITIES.length;
+      const city = CITIES[G.activeCity];
+      document.getElementById('hudCity').innerText = city.name;
+      if (!scene) return;
+      scene.background = new THREE.Color(city.sky);
+      scene.fog = new THREE.Fog(city.fog, 42, 130);
+      trackTex = makeSurfaceTex(city);
+      trackMesh.material.map = trackTex;
+      trackMesh.material.needsUpdate = true;
+      const bTex = makeBuildingTex(city);
+      scenery.forEach(s => {
+        if (s.userData.isBuilding) { s.material.map = bTex; s.material.needsUpdate = true; }
+      });
+      if (heliSpot) heliSpot.visible = city.night;
+    }
+
+    function initWorld(role) {
+      if (renderer) document.body.removeChild(renderer.domElement);
+      scene = new THREE.Scene();
+      const city = CITIES[G.activeCity];
+      scene.background = new THREE.Color(city.sky);
+      scene.fog = new THREE.Fog(city.fog, 42, 130);
+
+      camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 200);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      document.body.appendChild(renderer.domElement);
+
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.05));
+      const sun = new THREE.DirectionalLight(0xfffbeb, 1.35);
+      sun.position.set(16, 32, 12); sun.castShadow = true;
+      scene.add(sun);
+
+      trackTex = makeSurfaceTex(city);
+      trackMesh = new THREE.Mesh(new THREE.PlaneGeometry(11.6, 220), new THREE.MeshStandardMaterial({ map: trackTex, roughness: 0.78 }));
+      trackMesh.rotation.x = -Math.PI / 2; trackMesh.position.z = -90; trackMesh.receiveShadow = true;
+      scene.add(trackMesh);
+
+      const platMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8 });
+      [-7.5, 7.5].forEach(px => {
+        const plat = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.75, 220), platMat);
+        plat.position.set(px, 0.37, -90); plat.receiveShadow = true;
+        scene.add(plat);
+      });
+
+      const bMat = new THREE.MeshStandardMaterial({ map: makeBuildingTex(city) });
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a });
+      scenery = [];
+      for (let z = 10; z > -160; z -= 14) {
+        [-12, 12].forEach(bx => {
+          const h = 11 + Math.random() * 16;
+          const b = new THREE.Mesh(new THREE.BoxGeometry(7, h, 10), bMat);
+          b.position.set(bx, h / 2, z); b.userData.isBuilding = true;
+          scene.add(b); scenery.push(b);
+
+          // Palmiers / Lampadaires sur le trottoir
+          const px = bx > 0 ? 6.5 : -6.5;
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 4.2, 7), trunkMat);
+          trunk.position.set(px, 2.5, z);
+          const crown = new THREE.Mesh(new THREE.ConeGeometry(1.5, 1.4, 6), leafMat);
+          crown.position.set(0, 2.2, 0);
+          trunk.add(crown);
+          scene.add(trunk); scenery.push(trunk);
+        });
+      }
+
+      heliSpot = new THREE.Mesh(new THREE.CircleGeometry(3.5, 20), new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.22 }));
+      heliSpot.rotation.x = -Math.PI / 2; heliSpot.position.y = 0.04; heliSpot.visible = city.night;
+      scene.add(heliSpot);
+
+      playerShadow = new THREE.Mesh(new THREE.CircleGeometry(0.5, 14), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 }));
+      playerShadow.rotation.x = -Math.PI / 2; playerShadow.position.y = 0.03;
+      scene.add(playerShadow);
+
+      playerRunner = createAthleticRunner(G.char, role === 'police');
+      scene.add(playerRunner.root);
+
+      if (role === 'fugitif') {
+        chaserRunner = createAthleticRunner(CHARS[6], true);
+        chaserRunner.root.position.set(0, 0, 7.5);
+      } else {
+        chaserRunner = createAthleticRunner(CHARS[0], false);
+        chaserRunner.root.position.set(0, 0, -18);
+      }
+      scene.add(chaserRunner.root);
+
+      obstacles = []; coins = []; powerups = [];
+      for (let z = -34; z > -165; z -= 22) spawnWave(z);
+    }
+
+    function makeHeavyVehicle(cityId, withRamp) {
+      const g = new THREE.Group();
+      const col = cityId === 'metro' ? (Math.random() > 0.5 ? 0xef4444 : 0x2563eb)
+                : cityId === 'port' ? (Math.random() > 0.5 ? 0x0f766e : 0xea580c)
+                : (Math.random() > 0.5 ? 0x1e293b : 0xfacc15); // Camion/Bus GTA
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.85, 10.5), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }));
+      body.position.y = 1.45; body.castShadow = true;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.64, 0.35, 10.55), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+      stripe.position.y = 1.5;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.9, 0.1), new THREE.MeshBasicMaterial({ color: 0x09090b }));
+      win.position.set(0, 2.1, 5.28);
+      g.add(body, stripe, win);
+      if (withRamp) {
+        const ramp = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.22, 4.6), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+        ramp.rotation.x = -0.62; ramp.position.set(0, 1.4, 7.0);
+        g.add(ramp);
+      }
+      return g;
+    }
+
+    function makeGTACar() {
+      const g = new THREE.Group();
+      const colors = [0xfacc15, 0xef4444, 0x22c55e, 0x38bdf8, 0xf8fafc]; // Taxis & Voitures de sport !
+      const col = colors[Math.floor(Math.random() * colors.length)];
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 4.4), new THREE.MeshStandardMaterial({ color: col, roughness: 0.3 }));
+      base.position.y = 0.55; base.castShadow = true;
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.55, 2.1), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+      cab.position.set(0, 1.15, 0.1);
+      g.add(base, cab);
+      return g;
+    }
+
+    function spawnWave(zPos) {
+      const lane = Math.floor(Math.random() * 3);
+      const city = CITIES[G.activeCity];
+      const r = Math.random();
+
+      if (r < 0.32) {
+        // Obstacle bas (Barrière / Caisse / Cône GTA) -> à SAUTER !
+        const g = new THREE.Group();
+        const col = city.id === 'port' ? 0xb45309 : (city.id === 'gta' ? 0xf97316 : 0xef4444);
+        const box = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.72, 0.5), new THREE.MeshStandardMaterial({ color: col }));
+        box.position.y = 0.38; box.castShadow = true;
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.2, 0.52), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        stripe.position.y = 0.52;
+        g.add(box, stripe);
+        g.position.set(LANE_X[lane], 0, zPos);
+        scene.add(g);
+        obstacles.push({ mesh: g, lane, type: 'low', len: 0.7, topY: 0.78, speed: 0 });
+        for (let i = -2; i <= 2; i++) spawnCoin(lane, zPos + i * 1.4, 1.45 - Math.abs(i) * 0.18);
+
+      } else if (r < 0.54) {
+        // Obstacle haut (Panneau / Échafaudage) -> à ROULER DESSOUS !
+        const g = new THREE.Group();
+        const board = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.25, 0.3), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+        board.position.y = 1.65; board.castShadow = true;
+        const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.3, 0.16), new THREE.MeshStandardMaterial({ color: 0x475569 })); p1.position.set(-1.2, 1.15, 0);
+        const p2 = p1.clone(); p2.position.x = 1.2;
+        g.add(board, p1, p2);
+        g.position.set(LANE_X[lane], 0, zPos);
+        scene.add(g);
+        obstacles.push({ mesh: g, lane, type: 'high', len: 0.7, topY: 2.3, speed: 0 });
+        for (let i = 0; i < 4; i++) spawnCoin(lane, zPos - i * 1.8, 0.5);
+
+      } else if (city.id !== 'metro' && r < 0.78) {
+        // Voiture / Taxi GTA roulant vers toi ! (Tu peux même sauter sur le capot/toit si tu as le timing, sinon esquive !)
+        const car = makeGTACar();
+        car.position.set(LANE_X[lane], 0, zPos);
+        scene.add(car);
+        obstacles.push({ mesh: car, lane, type: 'car', len: 4.4, topY: 1.45, speed: 0.14 });
+        const other = (lane + 1) % 3;
+        for (let i = 0; i < 4; i++) spawnCoin(other, zPos + 2 - i * 1.8, 0.55);
+
+      } else {
+        // Train / Camion géant (2.85m de haut -> CRASH MORTEL si choc de face !)
+        const hasRamp = Math.random() > 0.45;
+        const moving = !hasRamp && Math.random() > 0.4;
+        const hv = makeHeavyVehicle(city.id, hasRamp);
+        hv.position.set(LANE_X[lane], 0, zPos);
+        scene.add(hv);
+        obstacles.push({ mesh: hv, lane, type: hasRamp ? 'rampHeavy' : 'heavy', len: 10.5, topY: 2.9, speed: moving ? 0.16 : 0 });
+        if (hasRamp) for (let i = 0; i < 5; i++) spawnCoin(lane, zPos + 3 - i * 1.8, 3.4);
+        else { const o2 = (lane + 2) % 3; for (let i = 0; i < 4; i++) spawnCoin(o2, zPos + 3 - i * 1.9, 0.55); }
+      }
+
+      if (Math.random() < 0.25) {
+        const pLane = (lane + 1) % 3;
+        const role = activeRole();
+        const kind = role === 'police' ? 'sirenBoost' : (Math.random() > 0.5 ? 'magnet' : 'sneakers');
+        const col = kind === 'sirenBoost' ? 0x3b82f6 : (kind === 'magnet' ? 0xef4444 : 0x22c55e);
+        const pm = new THREE.Mesh(new THREE.OctahedronGeometry(0.45), new THREE.MeshBasicMaterial({ color: col }));
+        pm.position.set(LANE_X[pLane], 0.85, zPos - 9);
+        scene.add(pm);
+        powerups.push({ mesh: pm, lane: pLane, kind });
+      }
+    }
+
+    function spawnCoin(lane, z, y) {
+      const m = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.32, 0.09, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2, emissive: 0x713f12 })
+      );
+      m.rotation.z = Math.PI / 2; m.position.set(LANE_X[lane], y, z);
+      scene.add(m); coins.push({ mesh: m, lane });
+    }
+
+    function getGroundHeightAt(lane, zP) {
+      for (const o of obstacles) {
+        if (o.lane !== lane) continue;
+        const dz = zP - o.mesh.position.z;
+        if ((o.type === 'heavy' || o.type === 'rampHeavy') && Math.abs(dz) < o.len / 2 + 0.3 && G.y >= 2.35) return 2.9;
+        if (o.type === 'car' && Math.abs(dz) < o.len / 2 + 0.2 && G.y >= 1.1) return 1.45;
+        if (o.type === 'rampHeavy' && dz > o.len / 2 && dz < o.len / 2 + 4.4) {
+          return Math.max(0, (1 - (dz - o.len / 2) / 4.4) * 2.9);
+        }
+      }
+      return 0;
+    }
+
+    // --- MULTIJOUEUR ---
+    let peer = null, isHost = false, hostConn = null, guestConns = [], remoteRunner = null;
+    function setNetStatus(t) { document.getElementById('netStatus').innerText = "Statut : " + t; }
+    function hostRoom() {
+      const code = "MK" + Math.floor(1000 + Math.random() * 9000);
+      document.getElementById('myCode').innerText = "Code : " + code;
+      if (peer) peer.destroy(); isHost = true; guestConns = [];
+      peer = new Peer("mksub2-" + code);
+      peer.on('open', () => setNetStatus("Salle prête ! Code : " + code));
+      peer.on('connection', c => { guestConns.push(c); setNetStatus("Ami connecté !"); c.on('data', syncMulti); });
+    }
+    function joinRoom() {
+      const code = document.getElementById('joinCode').value.trim().toUpperCase();
+      if (!code) return alert("Entre le code !");
+      if (peer) peer.destroy(); isHost = false; peer = new Peer();
+      peer.on('open', () => {
+        hostConn = peer.connect("mksub2-" + code);
+        hostConn.on('open', () => setNetStatus("Connecté à " + code + " !"));
+        hostConn.on('data', syncMulti);
+      });
+    }
+    function syncMulti(d) {
+      if (!scene || typeof d.x !== 'number') return;
+      if (!remoteRunner) { remoteRunner = createAthleticRunner(CHARS[1], d.role === 'police'); scene.add(remoteRunner.root); }
+      remoteRunner.root.position.set(d.x, d.y, -4.5);
+    }
+
+    // --- BOUCLE PRINCIPALE ---
+    let runTime = 0, netTick = 0;
+    function activeRole() { return (G.mode === 'histoire' && CHAPTERS[G.chap].forceRole) ? CHAPTERS[G.chap].forceRole : G.role; }
+
+    function startGame() {
+      initAudio();
+      document.getElementById('menu').style.display = 'none';
+      document.getElementById('gameOver').style.display = 'none';
+      document.getElementById('hud').style.display = 'block';
+
+      const role = activeRole();
+      G.activeCity = G.mode === 'histoire' ? CHAPTERS[G.chap].city : G.cityIdx;
+      G.running = true; G.lane = 1; G.prevLane = 1; G.targetX = 0; G.y = 0; G.vy = 0; G.onGround = true;
+      G.rollTimer = 0; G.speed = 0.41; G.dist = 0; G.coins = 0; G.dangerTimer = 0; G.fugitiveGap = 18;
+      G.magnetTimer = 0; G.sneakerTimer = 0; G.shieldTimer = 0; G.shieldsLeft = 3; G.shake = 0;
+
+      document.getElementById('shieldCount').innerText = G.shieldsLeft;
+      document.getElementById('hudRole').innerText = `${G.char.name} • ${role === 'police' ? '🚓 POLICIER' : '🔥 FUGITIF'}`;
+      document.getElementById('hudCity').innerText = CITIES[G.activeCity].name;
+      document.getElementById('hudAlert').style.display = 'none';
+
+      if (G.mode === 'histoire') {
+        const sb = document.getElementById('storyBanner');
+        sb.innerText = CHAPTERS[G.chap].intro; sb.style.display = 'block';
+        setTimeout(() => { if (G.running) sb.style.display = 'none'; }, 5500);
+      }
+
+      initWorld(role);
+      startMusicLoop();
+      loop();
+    }
+
+    function stopGame() {
+      G.running = false;
+      if (musicTimer) clearInterval(musicTimer);
+      document.getElementById('hud').style.display = 'none';
+      document.getElementById('gameOver').style.display = 'none';
+      document.getElementById('menu').style.display = 'flex';
+      updateRecordUI();
+    }
+    function restartGame() { startGame(); }
+
+    function saveStats() {
+      if (G.dist > G.bestDist) { G.bestDist = G.dist; localStorage.setItem('mk_best', String(Math.round(G.bestDist))); }
+      G.bankCoins += G.coins; localStorage.setItem('mk_bank', String(G.bankCoins));
+    }
+
+    function endRun(title, text) {
+      G.running = false;
+      if (musicTimer) clearInterval(musicTimer);
+      saveStats();
+      document.getElementById('overTitle').innerText = title;
+      document.getElementById('overText').innerText = text;
+      document.getElementById('gameOver').style.display = 'flex';
+    }
+
+    function loop() {
+      if (!G.running) return;
+      requestAnimationFrame(loop);
+
+      const role = activeRole();
+      runTime += 0.016;
+      G.speed = Math.min(0.84, G.speed + 0.00013);
+      G.dist += G.speed * 0.65;
+
+      // Changement automatique de ville tous les 350m en Mode Normal !
+      if (G.mode === 'libre') {
+        const wantedCity = (G.cityIdx + Math.floor(G.dist / 350)) % CITIES.length;
+        if (wantedCity !== G.activeCity) applyCityTheme(wantedCity);
+      }
+
+      trackTex.offset.y -= G.speed * 0.063;
+      scenery.forEach(s => { s.position.z += G.speed; if (s.position.z > 20) s.position.z -= 168; });
+
+      const dxLane = G.targetX - playerRunner.root.position.x;
+      playerRunner.root.position.x += dxLane * 0.28;
+      playerRunner.root.rotation.z = -dxLane * 0.14;
+
+      const gh = getGroundHeightAt(G.lane, 0);
+      if (!G.onGround || G.y > gh) {
+        G.y += G.vy; G.vy -= 0.0225;
+        if (G.y <= gh) { G.y = gh; G.vy = 0; G.onGround = true; }
+      } else { G.y = gh; }
+      playerRunner.root.position.y = G.y;
+
+      playerShadow.position.x = playerRunner.root.position.x;
+      playerShadow.position.y = gh + 0.03;
+      const shS = Math.max(0.35, 1 - (G.y - gh) * 0.22);
+      playerShadow.scale.set(shS, shS, 1);
+
+      if (G.rollTimer > 0) G.rollTimer--;
+      if (G.magnetTimer > 0) G.magnetTimer--;
+      if (G.sneakerTimer > 0) G.sneakerTimer--;
+      if (G.shieldTimer > 0) G.shieldTimer--;
+      if (G.comboTick > 0) G.comboTick--; else G.comboCoins = 0;
+
+      playerRunner.board.visible = G.shieldTimer > 0;
+      const animMode = G.rollTimer > 0 ? 'roll' : (!G.onGround ? 'jump' : 'run');
+      animateRunner(playerRunner, runTime * (G.speed * 2.2), animMode);
+
+      if (heliSpot && heliSpot.visible) {
+        heliSpot.position.x = Math.sin(runTime * 1.4) * 3.5;
+        heliSpot.position.z = -6 + Math.cos(runTime * 1.1) * 4;
+      }
+
+      // Poursuite : Fugitif vs Policier
+      if (role === 'fugitif') {
+        if (G.dangerTimer > 0) G.dangerTimer--;
+        document.getElementById('hudAlert').style.display = G.dangerTimer > 0 ? 'block' : 'none';
+        const tz = G.dangerTimer > 0 ? 2.1 : 8.5;
+        chaserRunner.root.position.z += (tz - chaserRunner.root.position.z) * 0.08;
+        chaserRunner.root.position.x += (playerRunner.root.position.x - chaserRunner.root.position.x) * 0.12;
+        animateRunner(chaserRunner, runTime * 1.1, 'run');
+        if (chaserRunner.siren) chaserRunner.siren.material.color.setHex(Math.floor(Date.now()/130)%2 ? 0xef4444 : 0x3b82f6);
+        document.getElementById('chaseBarLabel').innerText = G.dangerTimer > 0 ? "ALERTE : Policier juste derrière !" : "Police à distance";
+        document.getElementById('chaseFill').style.width = G.dangerTimer > 0 ? "88%" : "22%";
+        document.getElementById('chaseFill').style.background = G.dangerTimer > 0 ? "#ef4444" : "#22c55e";
+      } else {
+        // MODE POLICIER : tu rattrapes vraiment le suspect devant toi !
+        G.fugitiveGap -= 0.055;
+        chaserRunner.root.position.z = -G.fugitiveGap;
+        const fLaneX = LANE_X[Math.floor((Math.sin(runTime * 0.85) + 1) * 1.49)];
+        chaserRunner.root.position.x += (fLaneX - chaserRunner.root.position.x) * 0.05;
+        animateRunner(chaserRunner, runTime * 1.25, 'run');
+
+        document.getElementById('chaseBarLabel').innerText = `Suspect à ${Math.max(0, Math.round(G.fugitiveGap))} m devant !`;
+        document.getElementById('chaseFill').style.width = Math.min(100, Math.max(5, 100 - (G.fugitiveGap / 34) * 100)) + "%";
+        document.getElementById('chaseFill').style.background = "#38bdf8";
+
+        if (G.fugitiveGap <= 1.6) {
+          playSFX('win');
+          G.coins += 50;
+          if (G.mode === 'histoire' && CHAPTERS[G.chap].goalArrests) { advanceStory(); return; }
+          endRun("SUSPECT ARRÊTÉ ! 🚓", `Tu l'as plaqué en ${Math.round(G.dist)} m ! Bonus +50 pièces !`);
+          return;
+        }
+        if (G.fugitiveGap >= 34) {
+          playSFX('crash');
+          endRun("SUSPECT ÉCHAPPÉ...", `Tu as heurté trop d'obstacles et le fuyard a disparu !`);
+          return;
+        }
+      }
+
+      // Obstacles & Collisions réalistes
+      let farthestZ = 0;
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const o = obstacles[i];
+        o.mesh.position.z += G.speed + o.speed;
+        if (o.mesh.position.z < farthestZ) farthestZ = o.mesh.position.z;
+
+        if (o.lane === G.lane) {
+          const dz = o.mesh.position.z;
+          const hitZ = Math.abs(dz) < o.len / 2 + 0.35;
+          if (hitZ) {
+            let crashed = false;
+            if (o.type === 'low' && G.y < 0.72) crashed = true;
+            else if (o.type === 'high' && G.rollTimer <= 0 && G.y < 1.2) crashed = true;
+            else if (o.type === 'car' && G.y < 1.05) crashed = true;
+            else if ((o.type === 'heavy' || o.type === 'rampHeavy') && G.y < 2.3) {
+              const onRamp = (o.type === 'rampHeavy' && dz > o.len / 2 - 0.6);
+              if (!onRamp) crashed = true;
+            }
+
+            if (crashed) {
+              playSFX('crash'); G.shake = 0.45;
+              // Hoverboard sauve d'un crash !
+              if (G.shieldTimer > 0) {
+                G.shieldTimer = 0;
+                scene.remove(o.mesh); obstacles.splice(i, 1);
+                continue;
+              }
+              // Crash MORTEL de face contre un train, camion ou voiture !
+              if (o.type === 'heavy' || o.type === 'rampHeavy' || o.type === 'car') {
+                // Frôlement latéral si on venait juste de changer de voie au milieu du train
+                const isSideBump = Math.abs(dxLane) > 0.8 && Math.abs(dz) < o.len / 2 - 0.6;
+                if (isSideBump) {
+                  G.lane = G.prevLane; G.targetX = LANE_X[G.lane];
+                  if (role === 'fugitif') G.dangerTimer = 240; else G.fugitiveGap += 6;
+                } else {
+                  endRun("CRASH FATAL ! 💥", `Collision directe à ${Math.round(G.dist)} m • 🪙 ${G.coins} pièces !`);
+                  return;
+                }
+              } else {
+                // Petit obstacle (barrière/panneau) -> Trébuchement !
+                scene.remove(o.mesh); obstacles.splice(i, 1);
+                if (role === 'fugitif') {
+                  if (G.dangerTimer > 0) {
+                    endRun("ATTRAPÉ PAR LA POLICE !", `Distance : ${Math.round(G.dist)} m • 🪙 ${G.coins} pièces`);
+                    return;
+                  }
+                  G.dangerTimer = 240;
+                  G.speed = Math.max(0.38, G.speed - 0.06);
+                } else {
+                  G.fugitiveGap += 6.5;
+                }
+                continue;
+              }
+            }
+          }
+        }
+        if (o.mesh.position.z > 16) { scene.remove(o.mesh); obstacles.splice(i, 1); }
+      }
+      if (farthestZ > -145) spawnWave(farthestZ - 22);
+
+      // Pièces
+      for (let i = coins.length - 1; i >= 0; i--) {
+        const c = coins[i];
+        c.mesh.position.z += G.speed; c.mesh.rotation.y += 0.08;
+        if (G.magnetTimer > 0 && c.mesh.position.distanceTo(playerRunner.root.position) < 9) {
+          c.mesh.position.lerp(new THREE.Vector3(playerRunner.root.position.x, G.y + 0.7, 0), 0.25);
+        }
+        if (c.mesh.position.distanceTo(new THREE.Vector3(playerRunner.root.position.x, G.y + 0.65, 0)) < 1.3) {
+          G.coins++; G.comboCoins++; G.comboTick = 45;
+          playSFX('coin'); scene.remove(c.mesh); coins.splice(i, 1); continue;
+        }
+        if (c.mesh.position.z > 12) { scene.remove(c.mesh); coins.splice(i, 1); }
+      }
+
+      // Power-ups
+      for (let i = powerups.length - 1; i >= 0; i--) {
+        const p = powerups[i];
+        p.mesh.position.z += G.speed; p.mesh.rotation.y += 0.07;
+        if (p.mesh.position.distanceTo(new THREE.Vector3(playerRunner.root.position.x, G.y + 0.7, 0)) < 1.45) {
+          if (p.kind === 'sirenBoost') G.fugitiveGap = Math.max(1.8, G.fugitiveGap - 5);
+          else if (p.kind === 'magnet') G.magnetTimer = 420;
+          else G.sneakerTimer = 420;
+          playSFX('win'); scene.remove(p.mesh); powerups.splice(i, 1); continue;
+        }
+        if (p.mesh.position.z > 12) { scene.remove(p.mesh); powerups.splice(i, 1); }
+      }
+
+      if (G.mode === 'histoire' && !CHAPTERS[G.chap].goalArrests) {
+        const ch = CHAPTERS[G.chap];
+        if (G.dist >= ch.goalDist && G.coins >= ch.goalCoins) { advanceStory(); return; }
+      }
+
+      if (G.mode === 'multi' && ++netTick % 3 === 0) {
+        const d = { x: playerRunner.root.position.x, y: G.y, role };
+        if (isHost) guestConns.forEach(c => { if (c.open) c.send(d); });
+        else if (hostConn && hostConn.open) hostConn.send(d);
+      }
+
+      const sxCam = (Math.random() - 0.5) * G.shake; G.shake *= 0.84;
+      camera.position.lerp(new THREE.Vector3(playerRunner.root.position.x * 0.65 + sxCam, G.y + 3.4 + sxCam, 6.0), 0.14);
+      camera.lookAt(playerRunner.root.position.x * 0.5, G.y + 1.3, -10);
+
+      document.getElementById('hudCoins').innerText = `🪙 ${G.coins}`;
+      document.getElementById('hudDist').innerText = `${Math.round(G.dist)} m`;
+      const bEl = document.getElementById('hudBonus');
+      if (G.shieldTimer > 0) { bEl.style.display = 'block'; bEl.innerText = '🛡️ HOVERBOARD'; }
+      else if (G.magnetTimer > 0) { bEl.style.display = 'block'; bEl.innerText = '🧲 AIMANT'; }
+      else if (G.sneakerTimer > 0) { bEl.style.display = 'block'; bEl.innerText = '👟 SUPER SAUT'; }
+      else bEl.style.display = 'none';
+
+      renderer.render(scene, camera);
+    }
+
+    function advanceStory() {
+      const ch = CHAPTERS[G.chap];
+      playSFX('win');
+      if (G.chap < CHAPTERS.length - 1) {
+        G.chap++; localStorage.setItem('mk_chap', String(G.chap)); refreshStoryUI();
+        endRun(`CHAPITRE ${ch.n} RÉUSSI !`, `Chapitre ${CHAPTERS[G.chap].n} débloqué : ${CHAPTERS[G.chap].title}`);
+      } else {
+        localStorage.setItem('mk_balor', '1'); CHARS.find(c => c.id === 'balor').unlocked = true; drawChars();
+        endRun("TU AS RETROUVÉ BALOR ! 🏆", "Félicitations ! Balor est maintenant débloqué et jouable !");
+      }
+    }
+
+    Object.assign(window, { setMode, setRole, setCity, hostRoom, joinRoom, startGame, stopGame, restartGame, toggleSound, toggleMusic });
+  </script>
+</body>
+</html>
